@@ -7,6 +7,7 @@ final class ECAudioEngine {
         let mixer: AVAudioMixerNode
         let equalizer: AVAudioUnitEQ
         let compressor: AVAudioUnitEffect
+        let timePitch: AVAudioUnitTimePitch
         var file: AVAudioFile?
         var sourceURL: URL?
         var volume: Float
@@ -36,7 +37,7 @@ final class ECAudioEngine {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, equalizer: track.equalizer, compressor: track.compressor, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
+        tracks[trackID] = Track(player: track.player, mixer: track.mixer, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
         try startEngineIfNeeded()
     }
 
@@ -52,6 +53,12 @@ final class ECAudioEngine {
 
     func stopPlayback() {
         for track in tracks.values { track.player.stop() }
+    }
+
+    func setPitchSemitones(_ value: Float, trackID: String) {
+        var track = makeTrackIfNeeded(trackID)
+        track.timePitch.pitch = max(-1200, min(1200, value * 100))
+        tracks[trackID] = track
     }
 
     func setVolume(_ value: Float, trackID: String) {
@@ -188,16 +195,20 @@ final class ECAudioEngine {
         let compressor = AVAudioUnitEffect(audioComponentDescription: dynamicsDescription)
         equalizer.bypass = true
         compressor.bypass = true
+        let timePitch = AVAudioUnitTimePitch()
+        timePitch.pitch = 0
         let mixer = AVAudioMixerNode()
         engine.attach(player)
         engine.attach(equalizer)
         engine.attach(compressor)
+        engine.attach(timePitch)
         engine.attach(mixer)
         engine.connect(player, to: equalizer, format: nil)
         engine.connect(equalizer, to: compressor, format: nil)
-        engine.connect(compressor, to: mixer, format: nil)
+        engine.connect(compressor, to: timePitch, format: nil)
+        engine.connect(timePitch, to: mixer, format: nil)
         engine.connect(mixer, to: engine.mainMixerNode, format: nil)
-        let created = Track(player: player, mixer: mixer, equalizer: equalizer, compressor: compressor, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
+        let created = Track(player: player, mixer: mixer, equalizer: equalizer, compressor: compressor, timePitch: timePitch, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
         return created
     }
