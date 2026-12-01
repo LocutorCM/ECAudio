@@ -135,7 +135,13 @@ function stop(){try{if(window.parent.ecStopTransport){window.parent.ecStopTransp
 function toStart(){stop();}
 function back(){pos=Math.max(0,pos-80);}
 function importTrackAudio(trackID){sendAudio('importAudio',{trackID:String(trackID)});}
-function toggleLoop(){try{window.parent.toggleLoop?.();}catch(_){}}\nfunction closeMixer(){try{window.parent.__ecAudioSend?.('toggleMixer');}catch(_){}}\nfunction openMixerSettings(){try{window.parent.__ecAudioSend?.('showSettings');}catch(_){}}\nfunction openMixerPlugins(){try{window.parent.ecOpenPlugins?.();window.parent.postMessage({source:'ecMixer',type:'openPlugins'},'*');}catch(_){}}\nfunction toggleAuxReverb(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('auxReverb',{enabled});}\nfunction toggleMasterEQ(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('masterEQ',{enabled});}\nfunction toggleMasterLimiter(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('masterLimiter',{enabled});}
+function toggleLoop(){try{window.parent.toggleLoop?.();}catch(_){}}
+function closeMixer(){try{window.parent.__ecAudioSend?.('toggleMixer');}catch(_){}}
+function openMixerSettings(){try{window.parent.__ecAudioSend?.('showSettings');}catch(_){}}
+function openMixerPlugins(){try{window.parent.ecOpenPlugins?.();window.parent.postMessage({source:'ecMixer',type:'openPlugins'},'*');}catch(_){}}
+function toggleAuxReverb(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('auxReverb',{enabled});}
+function toggleMasterEQ(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('masterEQ',{enabled});}
+function toggleMasterLimiter(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('masterLimiter',{enabled});}
 function toggleAutomationRead(trackID,button){
   let active=!button.classList.contains('effect-on');
   try{active=window.parent.ecToggleAutomation(String(trackID));}catch(_){}
@@ -178,7 +184,8 @@ function addTrack(){
   let n=tracks.length+1;
   let icons=['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷','🎧','🎼'];
   let colors=['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'];
-  tracks.push({id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n,fx:'Ecualizador',send:'Send 1'});\n  sendAudio('createTrack',{trackID:String(n)});
+  tracks.push({id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n,fx:'Ecualizador',send:'Send 1'});
+  sendAudio('createTrack',{trackID:String(n)});
   persistMixerTracks();
   renderMixer();
   try{window.parent.postMessage({source:'ecMixer',type:'addTrack',track:{id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n}},'*');}catch(_){}
