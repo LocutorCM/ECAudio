@@ -149,10 +149,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   color:document.getElementById('colorPick')?.value||'#00e5ff',
                   name:(document.getElementById('nombre')?.value||typeName+' 1').trim()
                 };
-                project.trackSetup=setup;project.trackCount=1;
+                const existing=Array.isArray(project.tracks)?project.tracks.slice():[];
+                setup.id=String(existing.length+1);
+                existing.push(setup);
+                project.tracks=existing;
+                project.trackCount=existing.length;
+                if(!project.trackSetup)project.trackSetup={...setup,count:project.trackCount};
+                else project.trackSetup.count=project.trackCount;
                 window.__ecAudioProject=project;
-                try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
-                window.__ecAudioSend('createTracks',{count:1,trackSetup:setup});
+                try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));localStorage.setItem('ecAudio29.recentProject',JSON.stringify(project));}catch(_){}
+                window.__ecAudioSend('createTracks',{count:project.trackCount,tracks:project.tracks,trackSetup:project.trackSetup});
+                window.__ecAudioSend('saveProject',{project});
                 window.__ecAudioSend('showInterface',{project});
               };
               window.closeWindow=function(){window.__ecAudioSend('showProject');};
@@ -163,6 +170,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const ecSend=(action,payload={})=>window.__ecAudioSend(action,payload);
               const project=window.__ecAudioProject||{};
               const setup=project.trackSetup||{};
+              const projectTracks=Array.isArray(project.tracks)?project.tracks:[];
+              const firstSetup=projectTracks[0]||setup;
               let ecTempo=Math.max(40,Math.min(300,Number(project.tempo)||120));
               window.ecSetArmedTrack=id=>{ecArmedTrack=String(id||'1');};
               const title=document.getElementById('projectTitle');if(title&&project.name)title.textContent=project.name+' — EC Audio 29';
@@ -171,15 +180,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const firstTrack=document.querySelector('.track-head');
               if(firstTrack){
                 firstTrack.dataset.trackId='1';
-                const name=firstTrack.querySelector('.th-name');if(name)name.textContent=setup.name||((setup.typeName||'Audio')+' 1');
-                const sub=firstTrack.querySelector('.th-sub');if(sub)sub.textContent=(setup.typeName||'Audio')+' • '+(setup.input||'Input 1')+' • '+(setup.format||'Mono');
-                const color=firstTrack.querySelector('.th-color');if(color&&setup.color)color.style.background=setup.color;
-                const icon=firstTrack.querySelector('.th-icon');if(icon&&setup.icon)icon.textContent=setup.icon;
+                const name=firstTrack.querySelector('.th-name');if(name)name.textContent=firstSetup.name||((firstSetup.typeName||'Audio')+' 1');
+                const sub=firstTrack.querySelector('.th-sub');if(sub)sub.textContent=(firstSetup.typeName||'Audio')+' • '+(firstSetup.input||'Input 1')+' • '+(firstSetup.format||'Mono');
+                const color=firstTrack.querySelector('.th-color');if(color&&firstSetup.color)color.style.background=firstSetup.color;
+                const icon=firstTrack.querySelector('.th-icon');if(icon&&firstSetup.icon)icon.textContent=firstSetup.icon;
               }
-              const initialCount=Math.max(1,Math.min(64,Number(setup.count||project.trackCount||1)));
-              ecSend('createTracks',{count:initialCount});
+              const initialCount=Math.max(1,Math.min(64,Number(project.trackCount||setup.count||1)));
+              ecSend('createTracks',{count:initialCount,tracks:projectTracks,trackSetup:setup});
               if(typeof window.ecAddTrackFromMixer==='function'){
-                for(let id=2;id<=initialCount;id++)window.ecAddTrackFromMixer({id:String(id),name:(setup.typeName||'Audio')+' '+id,typeName:setup.typeName||'Audio',input:setup.input||('Input '+id),color:setup.color,icon:setup.icon});
+                for(let id=2;id<=initialCount;id++){
+                  const config=projectTracks[id-1]||{};
+                  window.ecAddTrackFromMixer({id:String(id),name:config.name||(config.typeName||setup.typeName||'Audio')+' '+id,typeName:config.typeName||setup.typeName||'Audio',input:config.input||setup.input||('Input '+id),color:config.color||setup.color,icon:config.icon||setup.icon});
+                }
               }
               if(setup.record){ecArmedTrack='1';const arm=firstTrack?.querySelector('.th-left .ms:nth-child(3)');arm?.classList.add('r-on');}
               if(setup.monitor)ecSend('inputMonitor',{enabled:true});
