@@ -163,7 +163,7 @@ function togglePlay(){try{if(window.parent.ecToggleTransport){window.parent.ecTo
 function stop(){try{if(window.parent.ecStopTransport){window.parent.ecStopTransport();return;}}catch(_){}playing=false;sendAudio('stop');document.getElementById('btnPlay')?.classList.remove('active-play');pos=0;const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';}
 function toStart(){stop();}
 function back(){try{if(window.parent.back){window.parent.back();return;}}catch(_){}pos=Math.max(0,pos-80);}
-function importTrackAudio(trackID){sendAudio('importAudio',{trackID:String(trackID)});}
+function importTrackAudio(trackID){let startSeconds=0;try{startSeconds=Number(window.parent.ecGetTransportPosition?.())||0;}catch(_){}sendAudio('importAudio',{trackID:String(trackID),startSeconds});}
 function toggleLoop(){try{window.parent.toggleLoop?.();}catch(_){}}
 function closeMixer(){try{window.parent.__ecAudioSend?.('toggleMixer');}catch(_){}}
 function bounceProject(){sendAudio('bounceProject');}
