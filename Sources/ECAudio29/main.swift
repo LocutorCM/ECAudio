@@ -307,12 +307,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const fill = (id, list, selected) => {
                   const select = document.getElementById(id); if (!select) return;
                   select.innerHTML = '';
+                  if(id==='inputDevice'){
+                    const none=document.createElement('option');none.value='none';none.textContent='Sin entrada';select.appendChild(none);
+                  }
                   list.forEach(device => {
                     const option = document.createElement('option');
                     option.value = device.uid; option.textContent = device.name;
                     select.appendChild(option);
                   });
                   if (selected && Array.from(select.options).some(o => o.value === selected)) select.value = selected;
+                  else if(select.options.length)select.selectedIndex=0;
                 };
                 fill('outputDevice', devices.output || [], window.__ecAudioSettings.outputDevice || '');
                 fill('inputDevice', devices.input || [], window.__ecAudioSettings.inputDevice || '');
