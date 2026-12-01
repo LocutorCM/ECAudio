@@ -392,6 +392,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const message=data.message||'Exportación terminada';
                 if(data.success==='true')alert(message);else alert('EC Audio 29: '+message);
               };
+              window.ecAudioOutputLevel=function(data){
+                const left=Math.max(0,Math.min(1,Number(data.left)||0))*100;
+                const right=Math.max(0,Math.min(1,Number(data.right)||0))*100;
+                const frame=document.getElementById('mixerFrame');
+                const doc=frame?.contentDocument;
+                const l=doc?.getElementById('vu-master-L'),r=doc?.getElementById('vu-master-R');
+                if(l)l.style.height=left+'%';if(r)r.style.height=right+'%';
+                const mainL=document.getElementById('vu2');if(mainL)mainL.style.height=Math.max(left,right)+'%';
+              };
               const trackState=(id)=>{
                 const p=mixerProject();
                 if(id==='master')return p.mixerState.master||(p.mixerState.master={});
@@ -484,6 +493,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         case "settings":
             pageSpecific = """
               window.closeSettings = function() { window.__ecAudioSend('showInterface'); };
+              window.ecAudioOutputLevel = function(data) {
+                const left=Math.max(0,Math.min(1,Number(data.left)||0))*100;
+                const right=Math.max(0,Math.min(1,Number(data.right)||0))*100;
+                const meterL=document.getElementById('meterL'),meterR=document.getElementById('meterR');
+                if(meterL)meterL.style.width=left+'%';
+                if(meterR)meterR.style.width=right+'%';
+              };
               window.ecAudioDevicesLoaded = function(data) {
                 const devices = JSON.parse(data.json || '{}');
                 const fill = (id, list, selected) => {
