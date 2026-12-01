@@ -467,10 +467,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 }
               });
             """
-            pageSpecific = """
-              window.closeMixer = function() { window.__ecAudioSend('toggleMixer'); };
-              window.ecAudioError = ({message}) => alert('EC Audio 29: ' + message);
-            """
         case "settings":
             pageSpecific = """
               window.closeSettings = function() { window.__ecAudioSend('showInterface'); };
