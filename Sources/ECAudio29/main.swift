@@ -775,7 +775,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 }
             case "showProject": showScreen("project")
             case "showTrackType":
-                if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
+                if let project = payload["project"] as? [String: Any] {
+                    UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+                    UserDefaults.standard.removeObject(forKey: "ECAudio29.ProjectFilePath")
+                }
                 showScreen("trackType")
             case "showInterface":
                 if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
