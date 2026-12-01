@@ -135,7 +135,7 @@ button{cursor:pointer;border:0}
      let drag=false,startY=0,startValue=value;
      knob.style.transform='rotate('+(value*1.35)+'deg)';
      if(label)label.textContent=isGain?(value/100*6).toFixed(1)+' dB':(value===0?'C':Math.round(Math.abs(value))+(value<0?'L':'R'));
-     knob.addEventListener('mousedown',event=>{drag=true;startY=event.clientY;startValue=value;event.preventDefault();});
+     knob.addEventListener('mousedown',event=>{const current=savedState();value=isGain?Math.max(-100,Math.min(100,20*Math.log10(Math.max(.001,Number(current.volume??1)))/6*100)):Math.max(-100,Math.min(100,Number(current.pan??0)*100));drag=true;startY=event.clientY;startValue=value;event.preventDefault();});
      window.addEventListener('mousemove',event=>{
        if(!drag)return;value=Math.max(-100,Math.min(100,startValue+(startY-event.clientY)*.8));
        knob.style.transform='rotate('+(value*1.35)+'deg)';
