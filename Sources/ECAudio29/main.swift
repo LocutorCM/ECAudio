@@ -100,7 +100,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
           window.__ecAudioSend = send;
           window.__ecAudioProject = \(projectJSON);
           window.__ecAudioSettings = \(settingsJSON);
-          try { localStorage.setItem('ecAudio29.project', JSON.stringify(window.__ecAudioProject)); localStorage.setItem('ecAudio29.settings', JSON.stringify(window.__ecAudioSettings)); } catch (_) {}
+          try {
+            localStorage.setItem('ecAudio29.project', JSON.stringify(window.__ecAudioProject));
+            localStorage.setItem('ecAudio29.settings', JSON.stringify(window.__ecAudioSettings));
+            if(window.__ecAudioProject?.name)localStorage.setItem('ecAudio29.recentProject',JSON.stringify(window.__ecAudioProject));
+          } catch (_) {}
+          if(window.ecReloadSettings)window.ecReloadSettings();
           document.addEventListener('keydown', (event) => {
             if (event.key && event.key.toLowerCase() === 'x' && !['INPUT','TEXTAREA','SELECT'].includes((document.activeElement && document.activeElement.tagName) || '')) {
               event.preventDefault(); event.stopImmediatePropagation(); send('toggleMixer');
