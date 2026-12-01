@@ -205,7 +205,20 @@ function toggleInputMonitor(trackID,button){
 function toggleTrackEQ(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);mixerState.tracks[String(trackID)]=mixerState.tracks[String(trackID)]||{};mixerState.tracks[String(trackID)].eq=enabled;sendAudio('trackEQ',{trackID:String(trackID),enabled});persistMixerState();}
 function toggleTrackCompressor(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);mixerState.tracks[String(trackID)]=mixerState.tracks[String(trackID)]||{};mixerState.tracks[String(trackID)].compressor=enabled;sendAudio('trackCompressor',{trackID:String(trackID),enabled});persistMixerState();}
 function toggleRec(){try{if(window.parent.ecToggleRecording){window.parent.ecToggleRecording();return;}}catch(_){}rec=!rec;document.getElementById('btnRec')?.classList.toggle('active-rec',rec);sendAudio(rec?'startRecording':'stopRecording',{trackID:armedTrackID});}
-function toggleR(id){const el=document.getElementById(id);if(!el)return;document.querySelectorAll('[id^="r-"]').forEach(b=>b.classList.remove('r-on'));el.classList.add('r-on');armedTrackID=id.slice(2);try{window.parent.ecSetArmedTrack?.(armedTrackID);}catch(_){}document.getElementById('status').textContent='Grabación armada: Audio '+armedTrackID;}
+function toggleR(id){
+ const el=document.getElementById(id);if(!el)return;
+ document.querySelectorAll('[id^="r-"]').forEach(b=>b.classList.remove('r-on'));
+ el.classList.add('r-on');armedTrackID=id.slice(2);
+ try{
+  window.parent.ecSetArmedTrack?.(armedTrackID);
+  const project=window.parent.__ecAudioProject||JSON.parse(localStorage.getItem('ecAudio29.project')||'{}');
+  project.recordArmedTrack=armedTrackID;
+  window.parent.__ecAudioProject=project;
+  localStorage.setItem('ecAudio29.project',JSON.stringify(project));
+  sendAudio('saveProject',{project});
+ }catch(_){}
+ document.getElementById('status').textContent='Grabación armada: Audio '+armedTrackID;
+}
 function persistMixerState(){
  const project=(window.__ecAudioProject||JSON.parse(localStorage.getItem('ecAudio29.project')||'{}'));
  project.mixerState=mixerState;window.__ecAudioProject=project;
@@ -250,6 +263,8 @@ function hydrateMixerState(){
   paintChannel(masterChannel,mixerState.master||{},'master');
  }
  soloTrackID=mixerState.solo||null;
+ armedTrackID=String((window.__ecAudioProject||{}).recordArmedTrack||'1');
+ document.querySelectorAll('[id^="r-"]').forEach(button=>button.classList.toggle('r-on',button.id==='r-'+armedTrackID));
  sendAudio('applyMixerState',{state:mixerState});
 }
 function persistMixerTracks(){
@@ -290,6 +305,7 @@ hydrateMixerState();
 
 function syncProjectFromMain(project,focusBus){
   project=project||{};
+  window.__ecAudioProject=project;
   const setup=project.trackSetup||{};
   const configs=Array.isArray(project.tracks)?project.tracks:[];
   const templateCounts={empty:1,audio:8,beats:10,electronic:12,rock:6,podcast:3};
