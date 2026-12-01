@@ -474,6 +474,10 @@ final class ECAudioEngine {
             if let eq = master["eq"] as? Bool { setMasterEQEnabled(eq) }
             if let limiter = master["limiter"] as? Bool { setMasterLimiterEnabled(limiter) }
         }
+        if let solo = state["solo"] as? String, !solo.isEmpty {
+            for id in trackStates.keys { setMuted(solo == "aux" || id != solo, trackID: id) }
+            setAuxMuted(solo != "aux")
+        }
     }
 
     func resetMixer() {
