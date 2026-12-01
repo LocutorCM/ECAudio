@@ -30,6 +30,13 @@ final class ECAudioEngine {
         var sourceStartSeconds: Double { Double(sourceStartFrame) / file.processingFormat.sampleRate }
     }
 
+    private struct PluginSlot {
+        let unit: AVAudioUnit
+        let manufacturer: UInt32
+        let subtype: UInt32
+        var bypassed: Bool
+    }
+
     private struct Track {
         let sourceMixer: AVAudioMixerNode
         let mixer: AVAudioMixerNode
@@ -37,7 +44,7 @@ final class ECAudioEngine {
         let equalizer: AVAudioUnitEQ
         let compressor: AVAudioUnitEffect
         let timePitch: AVAudioUnitTimePitch
-        var plugins: [AVAudioUnit]
+        var plugins: [PluginSlot]
         var outputGroup: String
         var inputChannel: Int
         var clips: [AudioClip]
@@ -370,7 +377,7 @@ final class ECAudioEngine {
             }
         }
         let reportedLatency: (AudioClip, Track) -> TimeInterval = { clip, track in
-            track.equalizer.latency + track.compressor.latency + track.timePitch.latency + clip.pitchUnit.latency + track.plugins.reduce(0) { $0 + $1.latency }
+            track.equalizer.latency + track.compressor.latency + track.timePitch.latency + clip.pitchUnit.latency + track.plugins.reduce(0) { $0 + $1.unit.latency }
         }
         let maximumLatency = latencyCompensationEnabled ? (active.map { reportedLatency($0.0, $0.1) }.max() ?? 0) : 0
         let commonHostTime = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.05)
@@ -545,21 +552,105 @@ final class ECAudioEngine {
                 try self.startEngineIfNeeded()
                 var track = self.makeTrackIfNeeded(trackID)
                 self.engine.attach(unit)
-                unit.auAudioUnit.shouldBypassEffect = self.lowLatencyEnabled
-                self.engine.disconnectNodeOutput(track.timePitch)
-                if let previous = track.plugins.last {
-                    self.engine.disconnectNodeOutput(previous)
-                    self.engine.connect(track.timePitch, to: previous, format: nil)
-                    self.engine.connect(previous, to: unit, format: nil)
-                } else {
-                    self.engine.connect(track.timePitch, to: unit, format: nil)
-                }
-                self.engine.connect(unit, to: track.mixer, format: nil)
-                track.plugins.append(unit)
+                track.plugins.append(PluginSlot(unit: unit, manufacturer: manufacturer, subtype: subtype, bypassed: false))
+                self.rebuildPluginChain(trackID: trackID, track: &track)
                 self.tracks[trackID] = track
                 completion(.success(unit.name))
             } catch { completion(.failure(error)) }
         }
+    }
+
+
+    private func rebuildPluginChain(trackID: String, track: inout Track) {
+        engine.disconnectNodeOutput(track.timePitch)
+        for slot in track.plugins { engine.disconnectNodeOutput(slot.unit) }
+        var previous: AVAudioNode = track.timePitch
+        for slot in track.plugins {
+            slot.unit.auAudioUnit.shouldBypassEffect = lowLatencyEnabled || slot.bypassed
+            engine.connect(previous, to: slot.unit, format: nil)
+            previous = slot.unit
+        }
+        engine.connect(previous, to: track.mixer, format: nil)
+    }
+
+    func pluginSnapshot() -> [String: [[String: Any]]] {
+        var result: [String: [[String: Any]]] = [:]
+        for (trackID, track) in tracks {
+            result[trackID] = track.plugins.map { slot in
+                ["manufacturer": String(slot.manufacturer), "subtype": String(slot.subtype),
+                 "name": slot.unit.name, "bypassed": slot.bypassed]
+            }
+        }
+        return result
+    }
+
+    func pluginChain(trackID: String) -> [[String: Any]] {
+        guard let track = tracks[trackID] else { return [] }
+        return track.plugins.enumerated().map { index, slot in
+            ["index": index, "name": slot.unit.name, "manufacturer": String(slot.manufacturer),
+             "subtype": String(slot.subtype), "bypassed": slot.bypassed]
+        }
+    }
+
+    func setPluginBypass(trackID: String, index: Int, bypassed: Bool) {
+        guard var track = tracks[trackID], track.plugins.indices.contains(index) else { return }
+        track.plugins[index].bypassed = bypassed
+        track.plugins[index].unit.auAudioUnit.shouldBypassEffect = lowLatencyEnabled || bypassed
+        tracks[trackID] = track
+    }
+
+    func removePlugin(trackID: String, index: Int) {
+        guard var track = tracks[trackID], track.plugins.indices.contains(index) else { return }
+        let removed = track.plugins.remove(at: index)
+        engine.disconnectNodeOutput(removed.unit)
+        engine.detach(removed.unit)
+        rebuildPluginChain(trackID: trackID, track: &track)
+        tracks[trackID] = track
+    }
+
+    func movePlugin(trackID: String, from: Int, to: Int) {
+        guard var track = tracks[trackID], track.plugins.indices.contains(from),
+              to >= 0, to < track.plugins.count, from != to else { return }
+        let slot = track.plugins.remove(at: from)
+        track.plugins.insert(slot, at: to)
+        rebuildPluginChain(trackID: trackID, track: &track)
+        tracks[trackID] = track
+    }
+
+    func pluginParameters(trackID: String, index: Int) -> [[String: Any]] {
+        guard let track = tracks[trackID], track.plugins.indices.contains(index),
+              let tree = track.plugins[index].unit.auAudioUnit.parameterTree else { return [] }
+        return tree.allParameters.map { parameter in
+            ["address": Int(parameter.address), "name": parameter.displayName,
+             "value": Double(parameter.value), "min": Double(parameter.minValue),
+             "max": Double(parameter.maxValue), "unit": parameter.unitName]
+        }
+    }
+
+    func setPluginParameter(trackID: String, index: Int, address: AUParameterAddress, value: Float) {
+        guard let track = tracks[trackID], track.plugins.indices.contains(index),
+              let parameter = track.plugins[index].unit.auAudioUnit.parameterTree?.parameter(withAddress: address) else { return }
+        parameter.value = min(parameter.maxValue, max(parameter.minValue, value))
+    }
+
+    func restorePluginChain(_ saved: [String: [[String: Any]]], completion: @escaping () -> Void) {
+        let group = DispatchGroup()
+        for (trackID, entries) in saved {
+            for entry in entries {
+                guard let manufacturerText = entry["manufacturer"] as? String,
+                      let subtypeText = entry["subtype"] as? String,
+                      let manufacturer = UInt32(manufacturerText), let subtype = UInt32(subtypeText) else { continue }
+                group.enter()
+                loadAudioUnit(manufacturer: manufacturer, subtype: subtype, trackID: trackID) { [weak self] result in
+                    if case .success = result, entry["bypassed"] as? Bool == true {
+                        let index = (self?.pluginChain(trackID: trackID).count ?? 1) - 1
+                        self?.setPluginBypass(trackID: trackID, index: max(0, index), bypassed: true)
+                    }
+                    group.leave()
+                }
+            }
+        }
+        group.notify(queue: .main, execute: completion)
     }
 
     func setPitchSemitones(_ value: Float, trackID: String) {
@@ -701,7 +792,7 @@ final class ECAudioEngine {
         for track in tracks.values {
             track.equalizer.bypass = !track.eqEnabled || enabled
             track.compressor.bypass = !track.compressorEnabled || enabled
-            track.plugins.forEach { $0.auAudioUnit.shouldBypassEffect = enabled }
+            track.plugins.forEach { $0.unit.auAudioUnit.shouldBypassEffect = enabled || $0.bypassed }
             track.clips.forEach { $0.pitchUnit.auAudioUnit.shouldBypassEffect = enabled }
         }
     }
