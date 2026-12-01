@@ -146,25 +146,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             """
         case "interface":
             pageSpecific = """
-              let ecPlaying = false, ecRecording = false, ecTimer = null, ecPosition = 0, ecArmedTrack = '1';
+              let ecPlaying = false, ecRecording = false, ecTimer = 0, ecLastFrame = 0, ecPosition = 0, ecArmedTrack = '1';
               const ecSend = (action, payload = {}) => window.__ecAudioSend(action, payload);
               window.togglePlay = function() {
                 ecPlaying = !ecPlaying;
                 document.getElementById('btnPlay')?.classList.toggle('on-play', ecPlaying);
                 if (ecPlaying) {
                   ecSend('play');
-                  ecTimer = setInterval(() => {
-                    ecPosition = (ecPosition + 3) % 900;
-                    const head = document.getElementById('playhead');
-                    if (head) head.style.left = ecPosition + 'px';
-                    if (window.ecApplyAutomationAt) window.ecApplyAutomationAt(ecPosition);
-                    const bar = document.getElementById('lcdBar');
-                    if (bar) bar.textContent = String(Math.floor(ecPosition / 80) + 1).padStart(3, '0') + ' 1 1';
-                  }, 60);
-                } else { clearInterval(ecTimer); ecSend('stop'); }
+                  ecLastFrame = 0;
+                  const tick = (now) => {
+                    if (!ecPlaying) return;
+                    if (ecLastFrame) {
+                      const delta = Math.min(50, now - ecLastFrame);
+                      ecPosition = (ecPosition + delta * 0.05) % 900;
+                      const head = document.getElementById('playhead');
+                      if (head) head.style.transform = 'translate3d(' + ecPosition + 'px,0,0)';
+                      if (window.ecApplyAutomationAt) window.ecApplyAutomationAt(ecPosition);
+                      const bar = document.getElementById('lcdBar');
+                      if (bar) bar.textContent = String(Math.floor(ecPosition / 80) + 1).padStart(3, '0') + ' 1 1';
+                    }
+                    ecLastFrame = now;
+                    ecTimer = requestAnimationFrame(tick);
+                  };
+                  ecTimer = requestAnimationFrame(tick);
+                } else { cancelAnimationFrame(ecTimer); ecSend('stop'); }
               };
               window.stop = function() {
-                ecPlaying = false; clearInterval(ecTimer); ecSend('stop');
+                ecPlaying = false; cancelAnimationFrame(ecTimer); ecSend('stop');
                 document.getElementById('btnPlay')?.classList.remove('on-play');
                 ecPosition = 0;
                 const head = document.getElementById('playhead'); if (head) head.style.left = '0px';
@@ -193,11 +201,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               };
               window.openSettings = function() { ecSend('showSettings'); };
               window.openMixer = function() { ecSend('toggleMixer'); };
-              const importButton = document.createElement('button');
-              importButton.className = 'tool'; importButton.type = 'button'; importButton.textContent = '＋ Importar audio';
-              importButton.style.cssText = 'width:auto;padding:0 10px;margin-left:8px';
-              importButton.onclick = () => ecSend('importAudio', {trackID:'1'});
-              document.querySelector('.tracks-toolbar > div')?.prepend(importButton);
               const recordArm = document.querySelector('.th-left button:nth-of-type(3)');
               if (recordArm) { recordArm.title='Armar grabación'; recordArm.onclick=()=>{ecArmedTrack='1';recordArm.classList.toggle('r-on');}; }
               let ecTrackCount = Math.max(1, Number(window.__ecAudioProject?.trackSetup?.count || 1));
@@ -300,11 +303,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 el.addEventListener('dblclick',()=>{value=0;el.style.transform='rotate(0deg)';ecSend(action,{trackID:'1',value:action==='trackPan'?0:1});});
               };
               wireTrackControl('pan1','trackPan',-100,100,0.8);
-              const firstTrackButtons=document.querySelector('.th-left > div:nth-child(3) > div');
-              if(firstTrackButtons){
-                const importOne=document.createElement('button');importOne.className='ms';importOne.type='button';importOne.textContent='＋';importOne.title='Importar audio en Audio 1';
-                importOne.onclick=()=>ecSend('importAudio',{trackID:'1'});firstTrackButtons.append(importOne);
-              }
             """
         case "mixer":
             pageSpecific = """
