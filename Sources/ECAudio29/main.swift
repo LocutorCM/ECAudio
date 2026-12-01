@@ -421,10 +421,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const masterSlots=masterStrip?.querySelectorAll('.slot')||[];
               bindSlot(masterSlots[0],'Ajustes de audio',()=>ecSend('showSettings'));
               bindSlot(masterSlots[1],'Ecualizador Master',()=>toggleMasterEffect('eq','masterEQ',masterSlots[1]));
-              bindSlot(masterSlots[2],'Limitador Master',()=>toggleMasterEffect('limiter','masterLimiter',masterSlots[2]));
-              bindSlot(masterSlots[3],'Audio Units',()=>window.ecOpenPlugins?.());
-              bindSlot(masterSlots[4],'Ajustes de salida',()=>ecSend('showSettings'));
-              bindSlot(masterSlots[5],'Automatización Master',()=>{const enabled=window.ecToggleAutomation?.('master');masterSlots[5].classList.toggle('effect-on',!!enabled);});
+              bindSlot(masterSlots[2],'Audio Units',()=>window.ecOpenPlugins?.());
+              bindSlot(masterSlots[3],'Ajustes de salida',()=>ecSend('showSettings'));
+              bindSlot(masterSlots[4],'Automatización Master',()=>{const enabled=window.ecToggleAutomation?.('master');masterSlots[4].classList.toggle('effect-on',!!enabled);});
               const bounceButton=masterStrip?.querySelector('.ms-row button:nth-child(2)');
               if(bounceButton){bounceButton.title='Exportar mezcla completa';bounceButton.onclick=()=>ecSend('bounceProject');}
               window.ecOpenPlugins=function(){
