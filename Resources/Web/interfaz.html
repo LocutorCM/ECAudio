@@ -643,7 +643,7 @@ window.ecAudioRecordingLevel=function(level){
  bindSlot(strips[0],1,'Activar o desactivar ecualizador',e=>{const on=!e.currentTarget.classList.contains('effect-on');e.currentTarget.classList.toggle('effect-on',on);send('trackEQ',{trackID:track(),enabled:on});});
  bindSlot(strips[0],2,'Configurar entrada de audio',()=>send('showSettings'));
  bindSlot(strips[0],3,'Abrir biblioteca de efectos',()=>window.ecOpenPluginsUI?.(track()));
- bindSlot(strips[0],4,'Activar o desactivar envío',e=>{const on=!e.currentTarget.classList.contains('effect-on');e.currentTarget.classList.toggle('effect-on',on);send('trackSendLevel',{trackID:track(),value:on?.35:0});});
+ bindSlot(strips[0],4,'Activar o desactivar envío',e=>{const on=!e.currentTarget.classList.contains('effect-on');e.currentTarget.classList.toggle('effect-on',on);send('trackSendLevel',{trackID:track(),value:on ? 0.35 : 0});});
  bindSlot(strips[0],5,'Cambiar salida de pista',e=>{const opts=['Salida estéreo','Bus 1','Bus 2'];const n=opts.indexOf(e.currentTarget.dataset.output||opts[0]);const next=opts[(n+1)%opts.length];e.currentTarget.dataset.output=next;e.currentTarget.textContent=next;send('trackGroup',{trackID:track(),group:next});});
  bindSlot(strips[0],6,'Cambiar grupo de pista',e=>{const opts=['Sin grupo','Grupo 1','Grupo 2'];const n=opts.indexOf(e.currentTarget.dataset.group||opts[0]);const next=opts[(n+1)%opts.length];e.currentTarget.dataset.group=next;e.currentTarget.textContent=next;send('trackGroup',{trackID:track(),group:next});});
  bindSlot(strips[1],0,'Abrir ajustes de salida',()=>send('showSettings'));
@@ -651,7 +651,19 @@ window.ecAudioRecordingLevel=function(level){
  bindSlot(strips[1],2,'Abrir biblioteca de efectos',()=>window.ecOpenPluginsUI?.('master'));
  bindSlot(strips[1],3,'Activar o desactivar limitador Master',e=>{const on=!e.currentTarget.classList.contains('effect-on');e.currentTarget.classList.toggle('effect-on',on);send('masterLimiter',{enabled:on});});
  const mute=document.getElementById('m1');if(mute)mute.onclick=()=>{const on=!mute.classList.contains('m-on');mute.classList.toggle('m-on',on);send('trackMute',{trackID:'1',muted:on});};
- const solo=document.getElementById('s1');if(solo)solo.onclick=()=>{const on=!solo.classList.contains('s-on');solo.classList.toggle('s-on',on);send('trackSolo',{trackID:'1',solo:on});};
+ const solo=document.getElementById('s1');if(solo)solo.onclick=()=>{
+  const on=!solo.classList.contains('s-on');
+  const rows=[...document.querySelectorAll('.track-head')];
+  rows.forEach((row,index)=>{
+   const id=String(row.dataset.trackId||index+1),muteButton=row.querySelector('.th-left .ms');
+   const muted=on&&id!=='1';
+   if(muteButton)muteButton.classList.toggle('m-on',muted);
+   send('trackMute',{trackID:id,muted});
+  });
+  solo.classList.toggle('s-on',on);
+  rows.forEach(row=>row.querySelectorAll('.th-left .ms')[1]?.classList.toggle('s-on',on&&String(row.dataset.trackId||'1')==='1'));
+  send('trackMute',{trackID:'1',muted:false});
+ };
  const masterMute=document.getElementById('m2');if(masterMute)masterMute.onclick=()=>{const on=!masterMute.classList.contains('m-on');masterMute.classList.toggle('m-on',on);send('masterMute',{muted:on});};
  const bounce=[...document.querySelectorAll('.channel-area .strip .ms')].find(b=>b.textContent.trim()==='Bnc');
  if(bounce)bounce.onclick=()=>send('bounceProject');
