@@ -159,154 +159,114 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             """
         case "interface":
             pageSpecific = """
-              let ecPlaying = false, ecRecording = false, ecTimer = 0, ecLastFrame = 0, ecPosition = 0, ecArmedTrack = '1';
-              const ecSend = (action, payload = {}) => window.__ecAudioSend(action, payload);
-              window.ecSetArmedTrack = id => { ecArmedTrack = String(id || '1'); };
-              const projectTempo = Math.max(40,Math.min(300,Number(window.__ecAudioProject?.tempo)||120));
-              const bpmControl = document.getElementById('ecBpm');
-              if (bpmControl) { bpmControl.value=String(projectTempo); bpmControl.dispatchEvent(new Event('change',{bubbles:true})); }
-              window.toggleLoop = function() { document.getElementById('ecLoop')?.click(); };
-              const cycleButton = document.querySelector('.transport .tbtn:last-of-type');
-              if (cycleButton) cycleButton.onclick = window.toggleLoop;
-              window.togglePlay = function() {
-                ecPlaying = !ecPlaying;
-                document.getElementById('btnPlay')?.classList.toggle('on-play', ecPlaying);
-                if (ecPlaying) {
-                  ecSend('play');
-                  ecLastFrame = 0;
-                  const tick = (now) => {
-                    if (!ecPlaying) return;
-                    if (ecLastFrame) {
-                      const delta = Math.min(50, now - ecLastFrame);
-                      ecPosition = (ecPosition + delta * 0.05) % 900;
-                      const head = document.getElementById('playhead');
-                      if (head) head.style.transform = 'translate3d(' + ecPosition + 'px,0,0)';
-                      if (window.ecApplyAutomationAt) window.ecApplyAutomationAt(ecPosition);
-                      const bar = document.getElementById('lcdBar');
-                      if (bar) bar.textContent = String(Math.floor(ecPosition / 80) + 1).padStart(3, '0') + ' 1 1';
-                    }
-                    ecLastFrame = now;
-                    ecTimer = requestAnimationFrame(tick);
-                  };
-                  ecTimer = requestAnimationFrame(tick);
-                } else { cancelAnimationFrame(ecTimer); ecSend('stop'); }
+              let ecPlaying=false, ecRecording=false, ecTimer=0, ecLastFrame=0, ecPosition=0, ecArmedTrack='1';
+              const ecSend=(action,payload={})=>window.__ecAudioSend(action,payload);
+              const project=window.__ecAudioProject||{};
+              const setup=project.trackSetup||{};
+              let ecTempo=Math.max(40,Math.min(300,Number(project.tempo)||120));
+              window.ecSetArmedTrack=id=>{ecArmedTrack=String(id||'1');};
+              const title=document.getElementById('projectTitle');if(title&&project.name)title.textContent=project.name+' — EC Audio 29';
+              const tempoLabel=document.getElementById('tempoValue');if(tempoLabel)tempoLabel.textContent=String(ecTempo);
+              const firstTrack=document.querySelector('.track-head');
+              if(firstTrack){
+                firstTrack.dataset.trackId='1';
+                const name=firstTrack.querySelector('.th-name');if(name)name.textContent=setup.name||((setup.typeName||'Audio')+' 1');
+                const sub=firstTrack.querySelector('.th-sub');if(sub)sub.textContent=(setup.typeName||'Audio')+' • '+(setup.input||'Input 1')+' • '+(setup.format||'Mono');
+                const color=firstTrack.querySelector('.th-color');if(color&&setup.color)color.style.background=setup.color;
+              }
+              const initialCount=Math.max(1,Math.min(64,Number(setup.count||project.trackCount||1)));
+              ecSend('createTracks',{count:initialCount});
+              if(typeof window.ecAddTrackFromMixer==='function'){
+                for(let id=2;id<=initialCount;id++)window.ecAddTrackFromMixer({id:String(id),name:(setup.typeName||'Audio')+' '+id,input:setup.input||('Input '+id),color:setup.color});
+              }
+              if(setup.record){ecArmedTrack='1';const arm=firstTrack?.querySelector('.th-left .ms:nth-child(3)');arm?.classList.add('r-on');}
+              if(setup.monitor)ecSend('inputMonitor',{enabled:true});
+              window.togglePlay=function(){
+                if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);ecSend('stop');document.getElementById('btnPlay')?.classList.remove('on-play');return;}
+                ecPlaying=true;document.getElementById('btnPlay')?.classList.add('on-play');
+                ecSend('play',{startSeconds:ecPosition*3*ecTempo/(120*4*1000)});
+                ecLastFrame=0;
+                const tick=now=>{
+                  if(!ecPlaying)return;
+                  if(ecLastFrame){
+                    const delta=Math.min(50,now-ecLastFrame);
+                    ecPosition+=delta*ecTempo/(12*1000);
+                    const head=document.getElementById('playhead');if(head)head.style.transform='translate3d('+ecPosition+'px,0,0)';
+                    if(window.ecApplyAutomationAt)window.ecApplyAutomationAt(ecPosition);
+                    const bar=document.getElementById('lcdBar');if(bar)bar.textContent=String(Math.floor(ecPosition/80)+1).padStart(3,'0')+' 1 1';
+                  }
+                  ecLastFrame=now;ecTimer=requestAnimationFrame(tick);
+                };
+                ecTimer=requestAnimationFrame(tick);
               };
-              window.stop = function() {
-                ecPlaying = false; cancelAnimationFrame(ecTimer); ecSend('stop');
-                document.getElementById('btnPlay')?.classList.remove('on-play');
-                ecPosition = 0;
-                const head = document.getElementById('playhead'); if (head) head.style.left = '0px';
-                const bar = document.getElementById('lcdBar'); if (bar) bar.textContent = '001 1 1';
+              window.stop=function(){
+                ecPlaying=false;cancelAnimationFrame(ecTimer);ecSend('stop');document.getElementById('btnPlay')?.classList.remove('on-play');
+                ecPosition=0;const head=document.getElementById('playhead');if(head){head.style.transform='translate3d(0,0,0)';head.style.left='0px';}
+                const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';
               };
-              window.toStart = window.stop;
-              window.back = function() { ecPosition = Math.max(0, ecPosition - 80); const h=document.getElementById('playhead'); if(h)h.style.left=ecPosition+'px'; };
-              window.toggleRec = function() {
-                ecRecording = !ecRecording;
-                document.getElementById('btnRec')?.classList.toggle('on-rec', ecRecording);
-                ecSend(ecRecording ? 'startRecording' : 'stopRecording', {trackID: ecArmedTrack});
+              window.toStart=window.stop;
+              window.back=function(){
+                ecPosition=Math.max(0,ecPosition-80);
+                const head=document.getElementById('playhead');if(head)head.style.transform='translate3d('+ecPosition+'px,0,0)';
+                const seconds=ecPosition*3*ecTempo/(120*4*1000);
+                ecSend('seek',{seconds,playing:ecPlaying});
               };
-              window.toggleMS = function(id) {
-                const el = document.getElementById(id); if (!el) return;
-                if (id.startsWith('m')) {
-                  el.classList.toggle('m-on');
-                  ecSend('trackMute', {trackID:'1', muted:el.classList.contains('m-on')});
-                } else if (id.startsWith('s')) {
-                  el.classList.toggle('s-on');
-                  document.querySelectorAll('.strip .ms[id^="m"]').forEach(m => {
-                    const muted = el.classList.contains('s-on') && m.id !== 'm1';
-                    m.classList.toggle('m-on', muted);
-                    ecSend('trackMute', {trackID:m.id.slice(1), muted});
+              window.toggleRec=function(){
+                ecRecording=!ecRecording;document.getElementById('btnRec')?.classList.toggle('on-rec',ecRecording);
+                ecSend(ecRecording?'startRecording':'stopRecording',{trackID:ecArmedTrack});
+              };
+              window.toggleMS=function(id){
+                const el=document.getElementById(id);if(!el)return;
+                if(id.startsWith('m')){
+                  el.classList.toggle('m-on');const trackID=id.slice(1);
+                  ecSend('trackMute',{trackID,muted:el.classList.contains('m-on')});
+                }else if(id.startsWith('s')){
+                  const trackID=id.slice(1),solo=!el.classList.contains('s-on');
+                  document.querySelectorAll('.strip .ms[id^="s"]').forEach(b=>b.classList.toggle('s-on',b===el&&solo));
+                  document.querySelectorAll('.strip .ms[id^="m"]').forEach(m=>{
+                    const muted=solo&&m.id!=='m'+trackID;m.classList.toggle('m-on',muted);
+                    ecSend('trackMute',{trackID:m.id.slice(1),muted});
                   });
                 }
               };
-              window.openSettings = function() { ecSend('showSettings'); };
-              window.openMixer = function() { ecSend('toggleMixer'); };
-              const recordArm = document.querySelector('.th-left button:nth-of-type(3)');
-              if (recordArm) { recordArm.title='Armar grabación'; recordArm.onclick=()=>{ecArmedTrack='1';recordArm.classList.toggle('r-on');}; }
-              const setup = window.__ecAudioProject?.trackSetup || {};
-              const initialCount = Math.max(1,Math.min(64,Number(setup.count||window.__ecAudioProject?.trackCount||1)));
-              const firstTrack = document.querySelector('.track-head');
-              if (firstTrack) {
-                firstTrack.dataset.trackId='1';
-                const title=firstTrack.querySelector('.th-name');
-                if(title)title.textContent=setup.name||((setup.typeName||'Audio')+' 1');
-                const subtitle=firstTrack.querySelector('.th-sub');
-                if(subtitle)subtitle.textContent=(setup.typeName||'Audio')+' • '+(setup.input||'Input 1')+' • '+(setup.format||'Mono');
-                if(setup.color)firstTrack.style.setProperty('--track-color',setup.color);
-              }
-              if (typeof window.ecAddTrackFromMixer === 'function') {
-                for(let id=2;id<=initialCount;id++) window.ecAddTrackFromMixer({id:String(id),name:(setup.typeName||'Audio')+' '+id,input:setup.input||('Input '+id)});
-              }
-              if (setup.record && firstTrack) {
-                const arm=firstTrack.querySelector('.th-left .ms:nth-child(3)');
-                if(arm){ecArmedTrack='1';arm.classList.add('r-on');}
-              }
-              if (setup.monitor) ecSend('inputMonitor',{enabled:true});
-              window.ecAudioFileImported = ({name, trackID}) => {
-                const id = String(trackID || '1');
-                const lane = document.querySelector('.track-head[data-track-id="' + id + '"] .lane') || document.getElementById('lane');
-                if (!lane) return;
-                const live = lane.querySelector('.live-recording-region');
-                if (live) {
-                  live.classList.remove('live-recording-region');
-                  live.classList.add('imported-region');
-                  const caption = live.querySelector('small');
-                  if (caption) caption.textContent = name || 'Grabación terminada';
-                } else {
-                  const region = document.createElement('div'); region.className='region imported-region';
-                  region.style.left='8px'; region.textContent=name || 'Audio importado';
-                  lane.appendChild(region);
+              window.openSettings=()=>ecSend('showSettings');
+              window.openMixer=()=>ecSend('toggleMixer');
+              window.toggleLoop=()=>window.ecToggleLoop&&window.ecToggleLoop();
+              const cycleButton=document.querySelector('.transport .tbtn:nth-child(6)');
+              if(cycleButton)cycleButton.onclick=window.toggleLoop;
+              const addButton=document.querySelector('.empty-area button');
+              if(addButton)addButton.onclick=()=>ecSend('showTrackType');
+              window.ecAudioFileImported=function(data){
+                const id=String(data.trackID||'1');
+                const row=document.querySelector('.track-head[data-track-id="'+id+'"]');
+                const lane=row?.querySelector('.lane');if(!lane)return;
+                lane.querySelectorAll('.region').forEach(r=>r.remove());
+                const region=document.createElement('div');region.className='region';region.style.left='8px';region.style.width='320px';
+                const caption=document.createElement('small');caption.textContent=data.name||'Audio importado';region.appendChild(caption);lane.appendChild(region);
+                const sub=row.querySelector('.th-sub');if(sub)sub.textContent='Audio • '+(data.name||'archivo');
+              };
+              window.ecAudioRecordingFinished=function(data){
+                ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');
+                window.ecAudioFileImported(data);
+              };
+              window.ecAudioError=function(data){
+                alert('EC Audio 29: '+(data.message||'Error de audio'));
+                ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');
+              };
+              window.ecOpenPlugins=function(){
+                const panel=document.getElementById('ecVstPanel');if(!panel)return;
+                panel.style.display='block';ecSend('listAudioUnits');
+              };
+              window.addEventListener('message',event=>{
+                if(event.source!==document.getElementById('mixerFrame')?.contentWindow||event.data?.source!=='ecMixer')return;
+                if(event.data.type==='openPlugins')window.ecOpenPlugins();
+              });
+              document.querySelectorAll('.channel-area .slot').forEach(slot=>{
+                if(slot.textContent.trim()==='Audio FX'||slot.textContent.trim()==='Ecualizador'){
+                  slot.style.cursor='pointer';slot.title='Abrir Audio Units';slot.addEventListener('click',window.ecOpenPlugins);
                 }
-                const row = lane.closest('.track-head');
-                const sub=row?.querySelector('.th-sub'); if(sub)sub.textContent='Audio • '+(name||'archivo');
-              };
-              window.ecAudioRecordingFinished = ({name, path}) => {
-                ecRecording=false; document.getElementById('btnRec')?.classList.remove('on-rec');
-                window.ecAudioFileImported({name, path, trackID:ecArmedTrack});
-              };
-              window.ecAudioError = ({message}) => {
-                alert('EC Audio 29: ' + message);
-                ecRecording=false; document.getElementById('btnRec')?.classList.remove('on-rec');
-              };
-              const fader = document.getElementById('fCap1'), faderTrack = document.getElementById('fTrack1');
-              if (fader && faderTrack) {
-                let dragging=false;
-                fader.addEventListener('mousedown', e=>{dragging=true;e.preventDefault();});
-                window.addEventListener('mouseup',()=>dragging=false);
-                window.addEventListener('mousemove',e=>{
-                  if(!dragging)return;
-                  const r=faderTrack.getBoundingClientRect(), y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));
-                  fader.style.top=y+'px'; ecSend('trackVolume',{trackID:'1',value:1.5*(1-y/(r.height-33))});
-                });
-              }
-              const masterKnob=document.getElementById('masterKnob'), masterSlider=document.getElementById('masterSlider');
-              if(masterKnob && masterSlider){
-                let dragging=false;
-                masterKnob.addEventListener('mousedown',e=>{dragging=true;e.preventDefault();});
-                window.addEventListener('mouseup',()=>dragging=false);
-                window.addEventListener('mousemove',e=>{
-                  if(!dragging)return;
-                  const r=masterSlider.getBoundingClientRect(),x=Math.max(0,Math.min(r.width-18,e.clientX-r.left));
-                  masterKnob.style.left=x+'px';masterKnob.style.right='auto';ecSend('masterVolume',{value:1.5*x/(r.width-18)});
-                });
-              }
-              const wireTrackControl = (id, action, min, max, scale) => {
-                const el=document.getElementById(id); if(!el)return;
-                let dragging=false,startY=0,startValue=0,value=0;
-                el.addEventListener('mousedown',e=>{dragging=true;startY=e.clientY;startValue=value;e.preventDefault();});
-                window.addEventListener('mouseup',()=>dragging=false);
-                window.addEventListener('mousemove',e=>{
-                  if(!dragging)return;
-                  value=Math.max(min,Math.min(max,startValue+(startY-e.clientY)*scale));
-                  el.style.transform='rotate('+(value*1.35)+'deg)';
-                  const normalized=action==='trackPan'?value/100:Math.pow(10,((value/100)*6)/20);
-                  ecSend(action,{trackID:'1',value:normalized});
-                });
-                el.addEventListener('dblclick',()=>{value=0;el.style.transform='rotate(0deg)';ecSend(action,{trackID:'1',value:action==='trackPan'?0:1});});
-              };
-              wireTrackControl('pan1','trackPan',-100,100,0.8);
+              });
             """
-        case "mixer":
             pageSpecific = """
               window.closeMixer = function() { window.__ecAudioSend('toggleMixer'); };
               window.ecAudioError = ({message}) => alert('EC Audio 29: ' + message);
@@ -416,7 +376,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     showScreen("interface")
                 }
             case "importAudio": chooseAudioFile(trackID: payload["trackID"] as? String ?? "1")
-            case "play": try audioEngine.play()
+            case "play": try audioEngine.play(fromSeconds: payload["startSeconds"] as? Double ?? 0)
+            case "seek":
+                let seconds = max(0, payload["seconds"] as? Double ?? 0)
+                audioEngine.stopPlayback()
+                if payload["playing"] as? Bool == true { try audioEngine.play(fromSeconds: seconds) }
             case "stop": audioEngine.stopPlayback()
             case "inputMonitor": try audioEngine.setInputMonitoring(payload["enabled"] as? Bool ?? false)
             case "startRecording": try audioEngine.startRecording(trackID: payload["trackID"] as? String ?? "1")
