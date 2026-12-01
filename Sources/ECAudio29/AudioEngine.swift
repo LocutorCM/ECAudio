@@ -588,7 +588,10 @@ final class ECAudioEngine {
         for (trackID, track) in tracks {
             result[trackID] = track.plugins.map { slot in
                 ["manufacturer": String(slot.manufacturer), "subtype": String(slot.subtype),
-                 "name": slot.unit.name, "bypassed": slot.bypassed]
+                 "name": slot.unit.name, "bypassed": slot.bypassed,
+                "parameters": (slot.unit.auAudioUnit.parameterTree?.allParameters ?? []).map { parameter in
+                    ["address": Int(parameter.address), "value": Double(parameter.value)] as [String: Any]
+                }]
             }
         }
         return result
@@ -652,9 +655,17 @@ final class ECAudioEngine {
                       let manufacturer = UInt32(manufacturerText), let subtype = UInt32(subtypeText) else { continue }
                 group.enter()
                 loadAudioUnit(manufacturer: manufacturer, subtype: subtype, trackID: trackID) { [weak self] result in
-                    if case .success = result, entry["bypassed"] as? Bool == true {
-                        let index = (self?.pluginChain(trackID: trackID).count ?? 1) - 1
-                        self?.setPluginBypass(trackID: trackID, index: max(0, index), bypassed: true)
+                    if case .success = result {
+                        let index = max(0, (self?.pluginChain(trackID: trackID).count ?? 1) - 1)
+                        if entry["bypassed"] as? Bool == true {
+                            self?.setPluginBypass(trackID: trackID, index: index, bypassed: true)
+                        }
+                        let parameters = entry["parameters"] as? [[String: Any]] ?? []
+                        for parameter in parameters {
+                            guard let address = parameter["address"] as? UInt64,
+                                  let value = parameter["value"] as? Double else { continue }
+                            self?.setPluginParameter(trackID: trackID, index: index, address: AUParameterAddress(address), value: Float(value))
+                        }
                     }
                     group.leave()
                 }
