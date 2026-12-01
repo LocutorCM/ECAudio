@@ -167,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               window.ecSetArmedTrack=id=>{ecArmedTrack=String(id||'1');};
               const title=document.getElementById('projectTitle');if(title&&project.name)title.textContent=project.name+' — EC Audio 29';
               const tempoLabel=document.getElementById('tempoValue');if(tempoLabel)tempoLabel.textContent=String(ecTempo);
+              const keyLabel=document.querySelector('.lcd > div:last-child b');if(keyLabel&&project.key)keyLabel.textContent=project.key;
               const firstTrack=document.querySelector('.track-head');
               if(firstTrack){
                 firstTrack.dataset.trackId='1';
