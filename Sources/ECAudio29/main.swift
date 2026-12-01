@@ -142,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 };
                 window.__ecAudioProject=project;
                 try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));localStorage.setItem('ecAudio29.recentProject',JSON.stringify(project));}catch(_){}
+                window.__ecAudioSend('saveProject',{project});
                 window.__ecAudioSend('showTrackType',{project});
               };
               window.closeWindow=function(){window.__ecAudioSend('showProject');};
@@ -696,8 +697,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     if output != "Stereo Out" { audioEngine.setGroup(output, trackID: trackID) }
                 }
             case "showProject": showScreen("project")
-            case "showTrackType": showScreen("trackType")
-            case "showInterface": showScreen("interface")
+            case "showTrackType":
+                if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
+                showScreen("trackType")
+            case "showInterface":
+                if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
+                showScreen("interface")
             case "showSettings": showScreen("settings")
             case "toggleMixer":
                 if currentScreen == "interface" {
