@@ -1,6 +1,7 @@
 import AppKit
 import WebKit
 import AVFoundation
+import AudioToolbox
 import UniformTypeIdentifiers
 
 let app = NSApplication.shared
@@ -597,13 +598,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               bindSlot(masterSlots[4],'Automatización Master',()=>{const enabled=window.ecToggleAutomation?.('master');masterSlots[4].classList.toggle('effect-on',!!enabled);});
               const bounceButton=masterStrip?.querySelector('.ms-row button:nth-child(2)');
               if(bounceButton){bounceButton.title='Exportar mezcla completa';bounceButton.onclick=()=>ecSend('bounceProject');}
-              window.ecOpenPlugins=function(){
+              window.ecOpenPlugins=function(trackID){
                 const panel=document.getElementById('ecVstPanel');if(!panel)return;
-                panel.style.display='block';ecSend('listAudioUnits');
+                const target=String(trackID||window.ecSelectedTrack||'1');
+                if(typeof window.ecOpenPluginsUI==='function'){window.ecOpenPluginsUI(target);return;}
+                panel.style.display='block';ecSend('listAudioUnits');ecSend('getPluginChain',{trackID:target});
               };
               window.addEventListener('message',event=>{
                 if(event.source!==document.getElementById('mixerFrame')?.contentWindow||event.data?.source!=='ecMixer')return;
-                if(event.data.type==='openPlugins')window.ecOpenPlugins();
+                if(event.data.type==='openPlugins')window.ecOpenPlugins(window.ecSelectedTrack||'1');
               });
               document.querySelectorAll('.channel-area .slot').forEach(slot=>{
                 if(slot.textContent.trim()==='Audio FX'||slot.textContent.trim()==='Ecualizador'){
