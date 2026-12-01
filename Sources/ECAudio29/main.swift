@@ -225,6 +225,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               document.getElementById('m2')?.classList.toggle('m-on',!!masterState.muted);
               const initialCount=Math.max(1,Math.min(64,Number(project.trackCount||setup.count||1)));
               ecSend('createTracks',{count:initialCount,tracks:projectTracks,trackSetup:setup});
+              const mixerFrame=document.getElementById('mixerFrame');
+              const syncMixerProject=()=>{
+                try{mixerFrame?.contentWindow?.postMessage({source:'ecMain',type:'syncProject',payload:{project:window.__ecAudioProject||project,focusBus}},'*');}catch(_){}
+              };
+              if(mixerFrame){
+                if(mixerFrame.contentDocument?.readyState==='complete')syncMixerProject();
+                else mixerFrame.addEventListener('load',syncMixerProject,{once:true});
+              }
               if(typeof window.ecAddTrackFromMixer==='function'){
                 for(let id=2;id<=initialCount;id++){
                   const config=projectTracks[id-1]||{};
