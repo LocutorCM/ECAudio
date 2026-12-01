@@ -11,5 +11,6 @@
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>EC Audio 29 necesita acceso al micrófono o interfaz de audio para grabar pistas.</string>
 </dict>
 </plist>
