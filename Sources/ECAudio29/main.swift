@@ -290,30 +290,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 };
                 if(delay>0)ecRecordTimer=setTimeout(begin,delay);else begin();
               };
+              const mixerProject=()=>{
+                const p=window.__ecAudioProject||{};
+                p.mixerState=p.mixerState||{tracks:{},aux:{},master:{}};
+                p.mixerState.tracks=p.mixerState.tracks||{};
+                return p;
+              };
+              const saveMainMixerState=()=>{
+                const p=mixerProject();window.__ecAudioProject=p;
+                try{localStorage.setItem('ecAudio29.project',JSON.stringify(p));}catch(_){}
+                ecSend('saveProject',{project:p});ecSend('applyMixerState',{state:p.mixerState});
+              };
               window.toggleMS=function(id){
                 const el=document.getElementById(id);if(!el)return;
-                const project=window.__ecAudioProject||{};
-                project.mixerState=project.mixerState||{tracks:{},aux:{},master:{}};
-                project.mixerState.tracks=project.mixerState.tracks||{};
-                if(id.startsWith('m')){
-                  const trackID=id.slice(1),muted=!el.classList.contains('m-on');
-                  el.classList.toggle('m-on',muted);
-                  project.mixerState.tracks[trackID]=project.mixerState.tracks[trackID]||{};
-                  project.mixerState.tracks[trackID].muted=muted;
+                const p=mixerProject();
+                if(id==='m2'){
+                  const muted=!el.classList.contains('m-on');el.classList.toggle('m-on',muted);
+                  p.mixerState.master.muted=muted;ecSend('masterMute',{muted});
+                }else if(id.startsWith('m')){
+                  const trackID=id.slice(1),muted=!el.classList.contains('m-on');el.classList.toggle('m-on',muted);
+                  p.mixerState.tracks[trackID]=p.mixerState.tracks[trackID]||{};p.mixerState.tracks[trackID].muted=muted;
                   ecSend('trackMute',{trackID,muted});
                 }else if(id.startsWith('s')){
-                  const trackID=id.slice(1),solo=project.mixerState.solo===trackID?null:trackID;
-                  project.mixerState.solo=solo;
+                  const trackID=id.slice(1),solo=p.mixerState.solo===trackID?null:trackID;
+                  p.mixerState.solo=solo;
                   document.querySelectorAll('.strip .ms[id^="s"]').forEach(b=>b.classList.toggle('s-on',b===el&&solo===trackID));
                   document.querySelectorAll('.strip .ms[id^="m"]').forEach(m=>{
-                    const otherID=m.id.slice(1),manual=!!project.mixerState.tracks[otherID]?.muted;
+                    const otherID=m.id.slice(1),manual=!!p.mixerState.tracks[otherID]?.muted;
                     const muted=solo?otherID!==solo:manual;
                     m.classList.toggle('m-on',muted);ecSend('trackMute',{trackID:otherID,muted});
                   });
                 }
-                window.__ecAudioProject=project;
-                try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
-                ecSend('saveProject',{project});ecSend('applyMixerState',{state:project.mixerState});
+                saveMainMixerState();
               };
               window.openSettings=()=>ecSend('showSettings');
               window.openMixer=()=>ecSend('toggleMixer');
@@ -341,9 +349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               };
               window.ecAudioBounceFinished=function(data){
                 const message=data.message||'Exportación terminada';
-                const status=document.querySelector('.bottom-bar #status');
-                if(status)status.textContent=message;
-                if(data.success!=='true')alert('EC Audio 29: '+message);
+                if(data.success==='true')alert(message);else alert('EC Audio 29: '+message);
               };
               window.ecOpenPlugins=function(){
                 const panel=document.getElementById('ecVstPanel');if(!panel)return;
