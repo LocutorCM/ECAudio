@@ -236,6 +236,7 @@ final class ECAudioEngine {
         let player = AVAudioPlayerNode()
         let pitchUnit = AVAudioUnitTimePitch()
         pitchUnit.overlap = highPrecisionEnabled ? 16 : 8
+        pitchUnit.bypass = lowLatencyEnabled
         engine.attach(player); engine.attach(pitchUnit)
         engine.connect(player, to: pitchUnit, format: nil)
         engine.connect(pitchUnit, to: track.sourceMixer, format: nil)
@@ -296,6 +297,7 @@ final class ECAudioEngine {
         let leftPitch = AVAudioUnitTimePitch(), rightPitch = AVAudioUnitTimePitch()
         leftPitch.pitch = original.pitchUnit.pitch; rightPitch.pitch = original.pitchUnit.pitch
         leftPitch.overlap = highPrecisionEnabled ? 16 : 8; rightPitch.overlap = highPrecisionEnabled ? 16 : 8
+        leftPitch.bypass = lowLatencyEnabled; rightPitch.bypass = lowLatencyEnabled
         engine.attach(leftPlayer); engine.attach(rightPlayer); engine.attach(leftPitch); engine.attach(rightPitch)
         engine.connect(leftPlayer, to: leftPitch, format: nil); engine.connect(leftPitch, to: track.sourceMixer, format: nil)
         engine.connect(rightPlayer, to: rightPitch, format: nil); engine.connect(rightPitch, to: track.sourceMixer, format: nil)
