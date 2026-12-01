@@ -573,6 +573,16 @@ final class ECAudioEngine {
         engine.connect(previous, to: track.mixer, format: nil)
     }
 
+    func clearAllPlugins() {
+        for trackID in Array(tracks.keys) {
+            guard var track = tracks[trackID] else { continue }
+            for slot in track.plugins { engine.disconnectNodeOutput(slot.unit); engine.detach(slot.unit) }
+            track.plugins.removeAll()
+            rebuildPluginChain(trackID: trackID, track: &track)
+            tracks[trackID] = track
+        }
+    }
+
     func pluginSnapshot() -> [String: [[String: Any]]] {
         var result: [String: [[String: Any]]] = [:]
         for (trackID, track) in tracks {
