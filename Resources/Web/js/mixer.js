@@ -13,7 +13,7 @@ const tracks=[
 try {
   const project = (window.__ecAudioProject || JSON.parse(localStorage.getItem('ecAudio29.project') || '{}'));
   const setup = project.trackSetup || {};
-  const templateCounts = {empty:1,audio:8,beats:10,electronic:12,rock:6,podcast:3};
+  const templateCounts = {empty:1,audio:8,beats:10,electronic:12,rock:6,podcast:3,rnb:6,reggaeton:8,lofi:4};
   const count = Math.max(1, Math.min(64, project.trackCount || setup.count || templateCounts[project.template] || 1));
   const icons = ['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷'];
   const colors = ['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'];
