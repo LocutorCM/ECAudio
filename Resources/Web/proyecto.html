@@ -56,9 +56,54 @@ function sel(el,n,bpm){
  document.getElementById('desc').innerHTML='🎶 <b style="color:#fff">'+n+'</b> - Listo para crear.';
  document.getElementById('meta').textContent=bpm+' BPM • 4/4';
 }
-function filt(el){document.querySelectorAll('.left div').forEach(d=>d.classList.remove('on'));el.classList.add('on');}
-function setTab(el){document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));el.classList.add('on');}
-function crear(){let n=document.getElementById('nombre').value||'Sin título';let bpm=document.getElementById('bpm').value;alert('Creando: '+n+'\nPlantilla: '+elegido+'\nTempo: '+bpm+' BPM\n¡A producir! 🎶');}
+let projectTab='Mis Proyectos',projectFilter='todos';
+function filt(el){
+ document.querySelectorAll('.left div').forEach(d=>d.classList.remove('on'));el.classList.add('on');
+ projectFilter=el.textContent.toLowerCase().replace(/[^a-záéíóúñ ]/g,'').trim();
+ applyProjectView();
+}
+function setTab(el){
+ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));el.classList.add('on');
+ projectTab=el.textContent.trim();applyProjectView();
+}
+function applyProjectView(){
+ const grid=document.getElementById('grid');
+ let recent=null;try{recent=JSON.parse(localStorage.getItem('ecAudio29.recentProject')||'null')}catch(_){}
+ let recentCard=grid.querySelector('.recent-project-card');
+ if(projectTab==='Recientes'){
+  grid.querySelectorAll('.card:not(.recent-project-card)').forEach(c=>c.style.display='none');
+  if(recent){
+   if(!recentCard){recentCard=document.createElement('div');recentCard.className='card c1 recent-project-card';recentCard.innerHTML='<div class="icon">📂</div><b></b><small></small>';recentCard.addEventListener('click',()=>openRecent());grid.prepend(recentCard);}
+   recentCard.style.display='block';recentCard.querySelector('b').textContent=recent.name||'Proyecto reciente';
+   recentCard.querySelector('small').textContent=(recent.tempo||120)+' BPM • '+(recent.key||'Do mayor');
+  }else if(recentCard)recentCard.style.display='none';
+  return;
+ }
+ if(recentCard)recentCard.remove();
+ grid.querySelectorAll('.card:not(.recent-project-card)').forEach(card=>{
+  const text=card.textContent.toLowerCase();
+  const matches=projectFilter==='todos'||(projectFilter.includes('hip hop')&&text.includes('hip hop'))||(projectFilter.includes('pop')&&text.includes('pop'))||(projectFilter.includes('electrónica')&&text.includes('electrónica'))||(projectFilter.includes('rock')&&text.includes('rock'))||(projectFilter.includes('podcast')&&text.includes('podcast'));
+  card.style.display=matches?'block':'none';
+ });
+}
+function openRecent(){
+ let recent=null;try{recent=JSON.parse(localStorage.getItem('ecAudio29.recentProject')||'null')}catch(_){}
+ if(!recent)return;
+ window.__ecAudioProject=recent;
+ if(window.__ecAudioSend){
+  if(recent.trackSetup)window.__ecAudioSend('showInterface',{project:recent});
+  else window.__ecAudioSend('showTrackType',{project:recent});
+ }
+}
+function cancelar(){
+ document.getElementById('nombre').value='Mi Primer Beat';
+ document.getElementById('bpm').value='120';
+ document.getElementById('tono').value='Do mayor';
+ document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));
+ const first=document.querySelector('.card');if(first)sel(first,'Proyecto Vacío',120);
+}
+function crear(){let n=document.getElementById('nombre').value||'Sin título';let bpm=document.getElementById('bpm').value;alert('Creando: '+n+'\\nPlantilla: '+elegido+'\\nTempo: '+bpm+' BPM');}
+applyProjectView();
 </script>
 </body>
 </html>
