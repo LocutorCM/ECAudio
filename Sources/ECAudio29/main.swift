@@ -179,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const firstSetup=projectTracks[0]||setup;
               let ecTempo=Math.max(40,Math.min(300,Number(project.tempo)||120));
               window.ecSetArmedTrack=id=>{ecArmedTrack=String(id||'1');};
+              window.ecSelectedTrack=window.ecSelectedTrack||'1';
               const title=document.getElementById('projectTitle');if(title&&project.name)title.textContent=project.name+' — EC Audio 29';
               const tempoLabel=document.getElementById('tempoValue');if(tempoLabel)tempoLabel.textContent=String(ecTempo);
               const keyLabel=document.querySelector('.lcd > div:last-child b');if(keyLabel&&project.key)keyLabel.textContent=project.key;
