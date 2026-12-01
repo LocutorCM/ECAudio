@@ -291,6 +291,10 @@ final class ECAudioEngine {
         tracks[trackID] = track
     }
 
+    func clearAllAudioRegions() {
+        for trackID in Array(tracks.keys) { removeTrackAudio(trackID: trackID) }
+    }
+
     func setLoop(startSeconds: Double, endSeconds: Double) {
         loopStartSeconds = max(0, startSeconds)
         loopEndSeconds = max(loopStartSeconds + 0.05, endSeconds)
