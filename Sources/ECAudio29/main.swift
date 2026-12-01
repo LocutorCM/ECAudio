@@ -414,7 +414,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const state=trackState(trackID);let value=Math.max(-100,Math.min(100,Number(state.pan||0)*100)),drag=false,startY=0,startValue=value;
                 const paint=()=>{knob.style.transform='rotate('+(value*1.35)+'deg)';if(label)label.textContent=value===0?'C':Math.round(Math.abs(value))+(value<0?'L':'R');};
                 paint();
-                knob.addEventListener('mousedown',e=>{drag=true;startY=e.clientY;startValue=value;e.preventDefault();});
+                knob.addEventListener('mousedown',e=>{value=Number(state.pan??0)*100;drag=true;startY=e.clientY;startValue=value;e.preventDefault();});
                 window.addEventListener('mousemove',e=>{
                   if(!drag)return;value=Math.max(-100,Math.min(100,startValue+(startY-e.clientY)*.8));paint();state.pan=value/100;
                   if(trackID==='master')ecSend('masterPan',{value:value/100});else ecSend('trackPan',{trackID,value:value/100});
@@ -427,7 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const state=trackState(channelID);let gain=Number(state.volume??(channelID==='master'?.85:1)),drag=false;
                 const paint=()=>{const r=track.getBoundingClientRect();cap.style.top=Math.max(0,Math.min(r.height-33,(1-gain/1.5)*(r.height-33)))+'px';};
                 paint();
-                cap.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});
+                cap.addEventListener('mousedown',e=>{gain=Number(state.volume??(channelID==='master'?.85:1));drag=true;e.preventDefault();});
                 window.addEventListener('mousemove',e=>{
                   if(!drag)return;const r=track.getBoundingClientRect(),y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));
                   cap.style.top=y+'px';gain=1.5*(1-y/(r.height-33));state.volume=gain;
@@ -442,7 +442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               if(masterSlider&&masterKnob){
                 const state=trackState('master');let gain=Number(state.volume??.85),drag=false;
                 const paint=()=>{const width=masterSlider.clientWidth-18;masterKnob.style.left=Math.max(0,Math.min(width,gain/1.5*width))+'px';};
-                paint();masterKnob.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});
+                paint();masterKnob.addEventListener('mousedown',e=>{gain=Number(state.volume??.85);paint();drag=true;e.preventDefault();});
                 window.addEventListener('mousemove',e=>{if(!drag)return;const r=masterSlider.getBoundingClientRect(),x=Math.max(0,Math.min(r.width-18,e.clientX-r.left));masterKnob.style.left=x+'px';gain=1.5*x/(r.width-18);state.volume=gain;ecSend('masterVolume',{value:gain});});
                 window.addEventListener('mouseup',()=>{if(drag){drag=false;saveMainMixerState();}});
                 masterKnob.addEventListener('dblclick',()=>{gain=.85;state.volume=gain;paint();ecSend('masterVolume',{value:gain});saveMainMixerState();});
