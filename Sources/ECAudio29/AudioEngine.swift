@@ -449,6 +449,33 @@ final class ECAudioEngine {
         engine.mainMixerNode.outputVolume = muted ? 0 : masterVolume
     }
 
+    func applyMixerState(_ state: [String: Any]) {
+        let trackStates = state["tracks"] as? [String: [String: Any]] ?? [:]
+        for (id, values) in trackStates {
+            ensureTrack(id)
+            if let volume = values["volume"] as? Double { setVolume(Float(volume), trackID: id) }
+            if let pan = values["pan"] as? Double { setPan(Float(pan), trackID: id) }
+            if let muted = values["muted"] as? Bool { setMuted(muted, trackID: id) }
+            if let send = values["send"] as? Double { setSendLevel(Float(send), trackID: id) }
+            if let group = values["group"] as? String { setGroup(group, trackID: id) }
+            if let eq = values["eq"] as? Bool { setEQEnabled(eq, trackID: id) }
+            if let compressor = values["compressor"] as? Bool { setCompressorEnabled(compressor, trackID: id) }
+        }
+        if let aux = state["aux"] as? [String: Any] {
+            if let volume = aux["volume"] as? Double { setAuxVolume(Float(volume)) }
+            if let pan = aux["pan"] as? Double { setAuxPan(Float(pan)) }
+            if let muted = aux["muted"] as? Bool { setAuxMuted(muted) }
+            if let reverb = aux["reverb"] as? Bool { setAuxReverb(reverb) }
+        }
+        if let master = state["master"] as? [String: Any] {
+            if let volume = master["volume"] as? Double { setMasterVolume(Float(volume)) }
+            if let pan = master["pan"] as? Double { setMasterPan(Float(pan)) }
+            if let muted = master["muted"] as? Bool { setMasterMuted(muted) }
+            if let eq = master["eq"] as? Bool { setMasterEQEnabled(eq) }
+            if let limiter = master["limiter"] as? Bool { setMasterLimiterEnabled(limiter) }
+        }
+    }
+
     func resetMixer() {
         for id in Array(tracks.keys) {
             guard var track = tracks[id] else { continue }
