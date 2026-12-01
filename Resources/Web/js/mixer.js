@@ -61,7 +61,7 @@ function renderMixer(){
     <div class="ch-color" style="background:#a100ff;box-shadow:0 0 10px #a100ff"></div>
     <div class="ch-icon" style="border-color:#a100ff">🔁</div>
     <div><div class="ch-name">Aux 1</div><div class="ch-sub">Bus • Reverb</div></div>
-    <button class="slot" type="button" onclick="openMixerSettings()">Ajuste</button><button class="slot" type="button" onclick="toggleAuxReverb(this)">Reverb</button><button class="slot dark" type="button" onclick="openMixerPlugins()">Audio FX</button><button class="slot dark" type="button" onclick="openMixerSettings()">Grupo</button><div class="slot green">Read</div>
+    <button class="slot" type="button" onclick="openMixerSettings()">Ajuste</button><button class="slot" type="button" onclick="toggleAuxReverb(this)">Reverb</button><button class="slot dark" type="button" onclick="openMixerPlugins()">Audio FX</button><button class="slot dark" type="button" onclick="openMixerSettings()">Grupo</button><button class="slot green" type="button" onclick="toggleAutomationRead('aux',this)">Read</button>
     <div class="logic-knob"><div class="logic-knob-ring" id="pan-aux"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#a100ff"></div></div></div>
     <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
     <div class="logic-knob-val" id="panVal-aux">C</div>
@@ -76,7 +76,7 @@ function renderMixer(){
     <div class="ch-color" style="background:#00e5ff;box-shadow:0 0 10px #00e5ff"></div>
     <div class="ch-icon" style="border-color:#00e5ff">🔊</div>
     <div><div class="ch-name">Stereo Out</div><div class="ch-sub">Master • Salida</div></div>
-    <button class="slot" type="button" onclick="openMixerSettings()">Ajuste</button><button class="slot" type="button" onclick="toggleMasterEQ(this)">Ecualizador</button><button class="slot" type="button" onclick="toggleMasterLimiter(this)">Limiter</button><button class="slot dark" type="button" onclick="openMixerPlugins()">Audio FX</button><button class="slot dark" type="button" onclick="openMixerSettings()">Grupo</button><div class="slot green">Read</div>
+    <button class="slot" type="button" onclick="openMixerSettings()">Ajuste</button><button class="slot" type="button" onclick="toggleMasterEQ(this)">Ecualizador</button><button class="slot" type="button" onclick="toggleMasterLimiter(this)">Limiter</button><button class="slot dark" type="button" onclick="openMixerPlugins()">Audio FX</button><button class="slot dark" type="button" onclick="openMixerSettings()">Grupo</button><button class="slot green" type="button" onclick="toggleAutomationRead('master',this)">Read</button>
     <div class="logic-knob"><div class="logic-knob-ring" id="pan-master"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#00e5ff"></div></div></div>
     <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
     <div class="logic-knob-val" id="panVal-master">C</div>
