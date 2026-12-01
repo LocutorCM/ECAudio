@@ -594,7 +594,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               bindSlot(firstSlots[0],'Ajustes de audio',()=>ecSend('showSettings'));
               bindSlot(firstSlots[1],'Activar o desactivar ecualizador',()=>toggleTrackEffect('eq','trackEQ',firstSlots[1]));
               bindSlot(firstSlots[2],'Configurar entrada de audio',()=>ecSend('showSettings'));
-              bindSlot(firstSlots[3],'Abrir Audio Units',()=>window.ecOpenPlugins?.());
+              bindSlot(firstSlots[3],'Insertar Audio Unit en Audio 1',()=>window.ecOpenPlugins?.('1'));
               bindSlot(firstSlots[4],'Activar o desactivar envío al Aux',()=>{const state=trackState('1'),enabled=!(Number(state.send)>0);state.send=enabled?.35:0;firstSlots[4].classList.toggle('effect-on',enabled);ecSend('trackSendLevel',{trackID:'1',value:state.send});saveMainMixerState();});
               bindSlot(firstSlots[5],'Cambiar salida de pista',()=>cycleOutput(firstSlots[5]));
               bindSlot(firstSlots[6],'Cambiar grupo de pista',()=>cycleOutput(firstSlots[6]));
