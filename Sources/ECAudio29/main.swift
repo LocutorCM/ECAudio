@@ -206,39 +206,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               window.openMixer = function() { ecSend('toggleMixer'); };
               const recordArm = document.querySelector('.th-left button:nth-of-type(3)');
               if (recordArm) { recordArm.title='Armar grabación'; recordArm.onclick=()=>{ecArmedTrack='1';recordArm.classList.toggle('r-on');}; }
-              let ecTrackCount = Math.max(1, Number(window.__ecAudioProject?.trackSetup?.count || 1));
+              let ecTrackCount = Math.max(1, Math.min(64, Number(window.__ecAudioProject?.trackSetup?.count || 1)));
+              const tracksArea = document.querySelector('.tracks');
+              const emptyArea = document.querySelector('.empty-area');
+              const setup = window.__ecAudioProject?.trackSetup || {};
+              const configureTrackRow = (row, id) => {
+                row.dataset.trackId = String(id);
+                row.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+                const title = row.querySelector('.th-name');
+                if (title) title.textContent = setup.name && id === 1 ? setup.name : (setup.typeName || 'Audio') + ' ' + id;
+                const subtitle = row.querySelector('.th-sub');
+                if (subtitle) subtitle.textContent = (setup.typeName || 'Audio') + ' • ' + (setup.input || ('Input ' + id)) + ' • ' + (setup.format || 'Mono');
+                const buttons = row.querySelectorAll('.th-left .ms');
+                if (buttons[0]) buttons[0].onclick = () => { buttons[0].classList.toggle('m-on'); ecSend('trackMute',{trackID:String(id),muted:buttons[0].classList.contains('m-on')}); };
+                if (buttons[1]) buttons[1].onclick = () => {
+                  buttons[1].classList.toggle('s-on');
+                  const solo = buttons[1].classList.contains('s-on');
+                  document.querySelectorAll('.track-head').forEach(other => {
+                    const otherID = other.dataset.trackId || '1';
+                    const mute = solo && otherID !== String(id);
+                    const muteButton = other.querySelector('.th-left .ms');
+                    if (muteButton) muteButton.classList.toggle('m-on', mute);
+                    ecSend('trackMute',{trackID:otherID,muted:mute});
+                  });
+                };
+                if (buttons[2]) buttons[2].onclick = () => {
+                  ecArmedTrack = String(id);
+                  document.querySelectorAll('.track-head .th-left .ms:nth-child(3)').forEach(b=>b.classList.remove('r-on'));
+                  buttons[2].classList.add('r-on');
+                };
+                if (buttons[3]) buttons[3].onclick = () => { buttons[3].classList.toggle('i-on'); ecSend('inputMonitor',{enabled:buttons[3].classList.contains('i-on')}); };
+                row.addEventListener('mousedown',()=>{window.ecSelectedTrack=String(id);});
+              };
+              const firstTrack = document.querySelector('.track-head');
+              if (firstTrack) configureTrackRow(firstTrack,1);
+              const makeTrackRow = (id) => {
+                if (!firstTrack || !tracksArea || !emptyArea) return;
+                const copy = firstTrack.cloneNode(true);
+                configureTrackRow(copy,id);
+                const title = copy.querySelector('.th-name'); if (title) title.textContent = (setup.typeName || 'Audio') + ' ' + id;
+                const subtitle = copy.querySelector('.th-sub'); if (subtitle) subtitle.textContent = (setup.typeName || 'Audio') + ' • ' + (setup.input || ('Input ' + id)) + ' • ' + (setup.format || 'Mono');
+                tracksArea.insertBefore(copy,emptyArea);
+              };
+              for (let id=2; id<=ecTrackCount; id++) makeTrackRow(id);
+              if (setup.record && firstTrack) {
+                const arm = firstTrack.querySelector('.th-left .ms:nth-child(3)');
+                if (arm) { ecArmedTrack='1'; arm.classList.add('r-on'); }
+              }
+              if (setup.monitor) ecSend('inputMonitor',{enabled:true});
               const addTrackButton = document.querySelector('.empty-area button');
               if (addTrackButton) {
                 addTrackButton.onclick = () => {
-                  ecTrackCount = Math.min(64, ecTrackCount + 1);
-                  const newTrackID = String(ecTrackCount);
-                  const source = document.querySelector('.track-head');
-                  if (source) {
-                    const copy = source.cloneNode(true);
-                    copy.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-                    const title = copy.querySelector('.th-name'); if (title) title.textContent = 'Audio ' + ecTrackCount;
-                    const subtitle = copy.querySelector('.th-sub'); if (subtitle) subtitle.textContent = 'Audio • Input ' + ecTrackCount;
-                    const buttonRow = copy.querySelector('.th-left > div:nth-child(3) > div');
-                    if (buttonRow) {
-                      const importButton=document.createElement('button');importButton.className='ms';importButton.type='button';importButton.textContent='＋';importButton.title='Importar audio en Audio '+newTrackID;
-                      importButton.onclick=()=>ecSend('importAudio',{trackID:newTrackID});buttonRow.append(importButton);
-                    }
-                    const buttons = copy.querySelectorAll('.th-left button');
-                    buttons.forEach((button,index) => {
-                      button.onclick = () => {
-                        if (index === 0) { button.classList.toggle('m-on'); ecSend('trackMute',{trackID:newTrackID,muted:button.classList.contains('m-on')}); }
-                        if (index === 2) { ecArmedTrack=newTrackID; document.querySelectorAll('.th-left button:nth-of-type(3)').forEach(b=>b.classList.remove('r-on')); button.classList.add('r-on'); }
-                      };
-                    });
-                    copy.addEventListener('click',()=>{ ecArmedTrack=newTrackID; });
-                    const tracksArea=document.querySelector('.tracks');
-                    const empty=document.querySelector('.empty-area');
-                    if (tracksArea && empty) tracksArea.insertBefore(copy,empty);
-                  }
-                  const project=window.__ecAudioProject || {};
-                  project.trackSetup=project.trackSetup || {typeName:'Audio',format:'Mono'};
-                  project.trackSetup.count=ecTrackCount; project.trackCount=ecTrackCount;
-                  window.__ecAudioProject=project;
+                  if (ecTrackCount >= 64) return;
+                  ecTrackCount += 1;
+                  makeTrackRow(ecTrackCount);
+                  const project = window.__ecAudioProject || {};
+                  project.trackSetup = project.trackSetup || {typeName:'Audio',format:'Mono'};
+                  project.trackSetup.count = ecTrackCount; project.trackCount = ecTrackCount;
+                  window.__ecAudioProject = project;
                   try { localStorage.setItem('ecAudio29.project',JSON.stringify(project)); } catch (_) {}
                   ecSend('saveProject',{project});
                 };
