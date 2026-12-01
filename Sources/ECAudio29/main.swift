@@ -221,8 +221,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               if(ecArmedTrack==='1')firstTrack?.querySelector('.th-left .ms:nth-child(3)')?.classList.add('r-on');
               const mainMute=document.getElementById('m1');mainMute?.classList.toggle('m-on',!!firstState.muted||(!!savedSolo&&savedSolo!=='1'));
               const mainSolo=document.getElementById('s1');mainSolo?.classList.toggle('s-on',savedSolo==='1');
-              const secondState=project.mixerState?.tracks?.['2']||{};
-              document.getElementById('m2')?.classList.toggle('m-on',!!secondState.muted||(!!savedSolo&&savedSolo!=='2'));
+              const masterState=project.mixerState?.master||{};
+              document.getElementById('m2')?.classList.toggle('m-on',!!masterState.muted);
               const initialCount=Math.max(1,Math.min(64,Number(project.trackCount||setup.count||1)));
               ecSend('createTracks',{count:initialCount,tracks:projectTracks,trackSetup:setup});
               if(typeof window.ecAddTrackFromMixer==='function'){
