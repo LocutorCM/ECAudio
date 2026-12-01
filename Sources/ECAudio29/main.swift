@@ -384,10 +384,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "createTracks":
                 let count = max(1, min(64, payload["count"] as? Int ?? 1))
                 let setup = payload["trackSetup"] as? [String: Any] ?? (UserDefaults.standard.dictionary(forKey: "ECAudio29.Project")?["trackSetup"] as? [String: Any] ?? [:])
-                let output = setup["output"] as? String ?? "Stereo Out"
+                let configs = payload["tracks"] as? [[String: Any]] ?? []
                 for id in 1...count {
                     let trackID = String(id)
                     audioEngine.ensureTrack(trackID)
+                    let config = configs.first { ($0["id"] as? String ?? String($0["id"] as? Int ?? -1)) == trackID } ?? setup
+                    let output = config["output"] as? String ?? "Stereo Out"
                     if output != "Stereo Out" { audioEngine.setGroup(output, trackID: trackID) }
                 }
             case "showProject": showScreen("project")
