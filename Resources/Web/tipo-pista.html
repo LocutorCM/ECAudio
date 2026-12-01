@@ -62,7 +62,21 @@ body{background:linear-gradient(135deg,#0f0f1e,#1a0033,#330033);color:#fff;min-h
 <script>
 let tipo='Audio';
 function sel(el,n,d){document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');tipo=n;document.getElementById('desc').innerHTML='🎶 <b style="color:#fff">'+n+'</b> - '+d;document.getElementById('nombre').value=n+' 1';}
-function crear(){let n=document.getElementById('nombre').value||tipo;let c=document.getElementById('colorPick').value;alert('Pista creada: '+n+'\nTipo: '+tipo+'\nColor: '+c+'\n¡A grabar! 🎤');}
+function crear(){
+ const name=(document.getElementById('nombre').value||tipo+' 1').trim();
+ const map={'Audio':'audio','Guitarra':'guitar','Bajo':'bass','Voz':'voice','Auxiliar':'aux','Master':'master'};
+ const selected=document.querySelector('.card.sel'),checks=Array.from(document.querySelectorAll('.opt input[type=checkbox]')),selects=Array.from(document.querySelectorAll('.opt select'));
+ const setup={type:map[tipo]||'audio',typeName:tipo,count:1,format:'Mono',icon:selected?.querySelector('.icon')?.textContent?.trim()||'🎵',input:selects[0]?.value||'Input 1',output:selects[1]?.value||'Stereo Out',monitor:!!checks[0]?.checked,record:!!checks[1]?.checked,color:document.getElementById('colorPick')?.value||'#00e5ff',name};
+ const project=window.__ecAudioProject||JSON.parse(localStorage.getItem('ecAudio29.project')||'{}');
+ const tracks=Array.isArray(project.tracks)?project.tracks.slice():[];
+ if(!tracks.length){
+  const count=Math.max(1,Math.min(64,Number(project.trackCount)||1));
+  for(let i=1;i<=count;i++){const item=i===1?{...setup}:{type:'audio',typeName:'Audio',format:'Mono',icon:'🎵',input:'Input 1',output:'Stereo Out',monitor:false,record:false,color:'#00e5ff',name:'Audio '+i};item.id=String(i);tracks.push(item);}
+ }else{setup.id=String(tracks.length+1);tracks.push(setup);}
+ project.tracks=tracks;project.trackCount=tracks.length;project.trackSetup={...setup,count:tracks.length};project.modifiedAt=new Date().toISOString();window.__ecAudioProject=project;
+ try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));localStorage.setItem('ecAudio29.recentProject',JSON.stringify(project));}catch(_){}
+ if(window.__ecAudioSend){window.__ecAudioSend('createTracks',{count:project.trackCount,tracks:project.tracks,trackSetup:project.trackSetup});window.__ecAudioSend('saveProject',{project});window.__ecAudioSend('showInterface',{project});}else location.href='interfaz.html';
+}
 </script>
 </body>
 </html>
