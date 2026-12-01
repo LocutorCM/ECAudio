@@ -137,8 +137,9 @@ function resetDefaults(){
  changeBuffer(2);saveSettings();
 }
 function testAudio(){
+ if($('meterL'))$('meterL').style.width='0%';
+ if($('meterR'))$('meterR').style.width='0%';
  send('testAudio');
- let i=0;const timer=setInterval(()=>{i++;if($('meterL'))$('meterL').style.width=(Math.random()*70+20)+'%';if($('meterR'))$('meterR').style.width=(Math.random()*70+20)+'%';if(i>=16){clearInterval(timer);if($('meterL'))$('meterL').style.width='0%';if($('meterR'))$('meterR').style.width='0%'}},60);
 }
 document.querySelectorAll('.content select,.content input[type=range]').forEach(el=>el.addEventListener('change',()=>{if(el.id==='bufferSlider'||el.id==='bufferSelect'||el.id==='sampleRate')updateLatency();markChanged();persistSettings()}));
 document.querySelectorAll('.content input[type=range]').forEach(el=>el.addEventListener('input',()=>{if(el.closest('.row')?.querySelector('label')?.textContent.includes('Volumen')){const v=$('metroVal');if(v)v.textContent=el.value+'%';}markChanged();persistSettings()}));
