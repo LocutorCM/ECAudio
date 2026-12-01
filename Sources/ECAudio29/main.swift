@@ -365,6 +365,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func restoreAudioFiles() {
         let project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+        if let mixerState = project["mixerState"] as? [String: Any] { audioEngine.applyMixerState(mixerState) }
         let files = project["audioFiles"] as? [String: String] ?? [:]
         for (trackID, path) in files {
             let url = URL(fileURLWithPath: path)
@@ -499,6 +500,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "masterEQ": audioEngine.setMasterEQEnabled(payload["enabled"] as? Bool ?? false)
             case "masterLimiter": audioEngine.setMasterLimiterEnabled(payload["enabled"] as? Bool ?? false)
             case "resetMixer": audioEngine.resetMixer()
+            case "applyMixerState":
+                if let state = payload["state"] as? [String: Any] {
+                    audioEngine.applyMixerState(state)
+                    var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+                    project["mixerState"] = state
+                    UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+                }
             case "trackMute":
                 let trackID = payload["trackID"] as? String ?? "1"
                 if trackID == "master" { audioEngine.setMasterMuted(payload["muted"] as? Bool ?? false) }
