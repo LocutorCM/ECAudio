@@ -27,6 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.setValue(false, forKey: "drawsBackground")
+        audioEngine.onRecordingLevel = { [weak self] level in
+            DispatchQueue.main.async {
+                self?.webView.evaluateJavaScript("window.ecAudioRecordingLevel && window.ecAudioRecordingLevel(\\(level))", completionHandler: nil)
+            }
+        }
         audioEngine.onRecordingFinished = { [weak self] path, name, trackID in
             guard let self else { return }
             var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
