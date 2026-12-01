@@ -403,7 +403,7 @@ final class ECAudioEngine {
                 guard !self.isRecording else {
                     throw NSError(domain: "ECAudio", code: 31, userInfo: [NSLocalizedDescriptionKey: "Detén la grabación antes de exportar."])
                 }
-                let audioTracks = self.tracks.values.filter { $0.file != nil }
+                let audioTracks = self.tracks.values.filter { !$0.clips.isEmpty }
                 guard !audioTracks.isEmpty else {
                     throw NSError(domain: "ECAudio", code: 32, userInfo: [NSLocalizedDescriptionKey: "No hay audio importado para exportar."])
                 }
@@ -415,20 +415,18 @@ final class ECAudioEngine {
                 guard format.sampleRate > 0, format.channelCount > 0 else {
                     throw NSError(domain: "ECAudio", code: 33, userInfo: [NSLocalizedDescriptionKey: "No se pudo obtener el formato de salida."])
                 }
-                let duration = audioTracks.compactMap { track -> Double? in
-                    guard let file = track.file else { return nil }
-                    return max(0,track.timelineStartSeconds) + Double(file.length) / file.processingFormat.sampleRate
-                }.max() ?? 0
+                let duration = audioTracks.flatMap { $0.clips }.map { max(0, $0.timelineStartSeconds) + $0.durationSeconds }.max() ?? 0
                 guard duration > 0 else {
                     throw NSError(domain: "ECAudio", code: 34, userInfo: [NSLocalizedDescriptionKey: "Los archivos no contienen audio válido."])
                 }
                 try self.engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
                 for track in audioTracks {
-                    guard let file = track.file else { continue }
-                    track.player.stop()
-                    let startFrame=AVAudioFramePosition(max(0,track.timelineStartSeconds)*format.sampleRate)
-                    track.player.scheduleFile(file, at: AVAudioTime(sampleTime:startFrame,atRate:format.sampleRate))
-                    track.player.play()
+                    for clip in track.clips {
+                        clip.player.stop()
+                        let startFrame = AVAudioFramePosition(max(0, clip.timelineStartSeconds) * format.sampleRate)
+                        clip.player.scheduleSegment(clip.file, startingFrame: clip.sourceStartFrame, frameCount: clip.frameCount, at: AVAudioTime(sampleTime: startFrame, atRate: format.sampleRate))
+                        clip.player.play()
+                    }
                 }
                 try self.engine.start()
                 var output: AVAudioFile? = try AVAudioFile(forWriting: url, settings: format.settings)
@@ -460,13 +458,13 @@ final class ECAudioEngine {
                     try FileManager.default.moveItem(at: normalizedURL, to: url)
                 }
                 self.engine.stop()
-                for track in audioTracks { track.player.stop() }
+                for track in audioTracks { for clip in track.clips { clip.player.stop() } }
                 self.engine.disableManualRenderingMode()
                 if wasRunning { try self.engine.start() }
                 DispatchQueue.main.async { completion(.success(())) }
             } catch {
                 self.engine.stop()
-                for track in self.tracks.values { track.player.stop() }
+                for track in self.tracks.values { for clip in track.clips { clip.player.stop() } }
                 if self.engine.manualRenderingMode != .realtime { self.engine.disableManualRenderingMode() }
                 if shouldRestartEngine { try? self.engine.start() }
                 DispatchQueue.main.async { completion(.failure(error)) }
