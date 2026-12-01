@@ -167,7 +167,7 @@ final class ECAudioEngine {
         engine.connect(masterEQ, to: masterLimiter, format: nil)
         engine.connect(masterLimiter, to: engine.outputNode, format: nil)
         engine.mainMixerNode.outputVolume = 0.85
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 2048, format: nil) { [weak self] buffer, _ in
             guard let self, let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
             let count = Int(buffer.frameLength), channelCount = Int(buffer.format.channelCount)
             func rms(_ channel: Int) -> Float {
