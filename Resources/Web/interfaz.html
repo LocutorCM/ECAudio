@@ -1,96 +1,86 @@
 <!DOCTYPE html>
-
 <html lang="es">
 <head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>EC Audio 29 - Pistas</title>
-
-<link href="css/interfaz.css" rel="stylesheet"/></head>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif}
+body{background:#000;color:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden;font-size:12px}
+button{cursor:pointer;border:0}
+.topbar{height:56px;background:linear-gradient(90deg,#00e5ff,#8a00ff,#ff2d95,#ff7a00);display:flex;align-items:center;justify-content:space-between;padding:0 10px}
+.traffic{display:flex;gap:7px}.dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,.6)}.red{background:#ff5f57}.yellow{background:#febc2e}.green{background:#28c840}
+.left-tools{display:flex;gap:5px;margin-left:12px}.tool{width:31px;height:29px;background:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#111;font-size:13px;box-shadow:0 2px 5px rgba(0,0,0,.3)}
+.transport{display:flex;gap:4px;align-items:center}.tbtn{width:35px;height:29px;background:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#111;font-weight:800}
+#btnPlay.on-play{background:#00e5ff;box-shadow:0 0 14px #00e5ff}#btnRec.on-rec{background:#ff2d95;color:#fff;box-shadow:0 0 14px #ff2d95}
+.lcd-wrap{display:flex;align-items:center;gap:6px}.lcd-title{background:#000;color:#fff;font-size:11px;font-weight:700;padding:0 10px;height:40px;display:flex;align-items:center;border-radius:8px 0 0 8px;white-space:nowrap}
+.lcd{background:#000;height:40px;width:420px;display:flex;align-items:center;justify-content:space-around;border-radius:0 8px 8px 0;box-shadow:inset 0 0 18px rgba(0,229,255,.5);font-family:monospace}.lcd b{color:#00e5ff;font-size:17px;text-shadow:0 0 12px #00e5ff}.lcd span{color:#7a8a9a;font-size:8px;display:block;text-align:center}.lcd .sep{width:1px;height:26px;background:#222}
+.right-top{display:flex;gap:8px;align-items:center;color:#fff}.pill1234{background:#fff;color:#8a00ff;padding:7px 10px;border-radius:20px;font-weight:800;font-size:11px}
+.master-slider{width:132px;height:20px;background:#111;border:1px solid #fff3;border-radius:10px;position:relative}.master-knob{width:18px;height:18px;background:radial-gradient(circle at 35% 30%,#fff,#00e5ff 50%,#007a8a);border-radius:50%;position:absolute;right:8px;top:0;box-shadow:0 0 14px #00e5ff;cursor:pointer}
+.workspace{display:flex;flex:1;overflow:hidden;background:#000}
+.inspector{width:240px;background:linear-gradient(180deg,#23233a,#151525);border-right:1px solid #000;display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+.ins-title{padding:10px 12px;font-size:11px;color:#00e5ff;font-weight:800;border-bottom:1px solid #333}.ins-row{display:flex;justify-content:space-between;padding:5px 14px;color:#cfcfcf}.ins-row b{color:#fff}.pink{color:#ff2d95}.cyan{color:#00e5ff}
+.channel-area{display:flex;gap:8px;padding:12px 9px;flex:1}.strip{flex:1;background:#181828;border:1px solid #333;border-radius:10px;display:flex;flex-direction:column;align-items:center;padding:8px 5px;gap:6px}
+.slot{width:100%;text-align:center;padding:6px 0;border-radius:6px;font-size:10.5px;color:#fff;background:linear-gradient(90deg,#ff2d95,#a100ff)}.slot.dark{background:#222;color:#999}.slot.green{background:linear-gradient(90deg,#39ff88,#008a4a)}
+.fader-wrap{display:flex;gap:10px;height:150px;align-items:center}.fader-track{width:7px;height:100%;background:#000;border:1px solid #333;border-radius:3px;position:relative}.fader-cap{width:27px;height:33px;background:linear-gradient(180deg,#fff,#666);border:1px solid #000;border-radius:3px;position:absolute;left:-11px;top:42px;cursor:ns-resize}
+.vu{width:11px;height:100%;background:#0a0a0a;border:1px solid #333;border-radius:2px;display:flex;flex-direction:column-reverse;overflow:hidden}.vu-fill{width:100%;height:6%;background:linear-gradient(0deg,#39ff88 55%,#ffe600 82%,#ff2d95)}
+.ms-row{display:flex;gap:5px}.ms{width:23px;height:20px;background:#333;color:#ddd;font-size:10px;font-weight:800;border-radius:4px}.ms.m-on{background:#00e5ff;color:#000}.ms.s-on{background:#ff2d95;color:#fff}
+.logic-knob{width:48px;height:48px}.logic-knob-ring{width:48px;height:48px;border-radius:50%;background:linear-gradient(180deg,#444,#111);border:1px solid #000;position:relative;cursor:grab}.logic-knob-line{position:absolute;left:50%;top:4px;width:2.5px;height:16px;background:#fff;transform:translateX(-50%)}.logic-knob-center{position:absolute;left:50%;top:50%;width:6px;height:6px;background:#00e5ff;border-radius:50%;transform:translate(-50%,-50%)}
+.logic-knob-val{background:#000;color:#00e5ff;font-family:monospace;font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid #333;min-width:46px;text-align:center}.logic-knob-labels{display:flex;justify-content:space-between;font-size:8px;color:#888;font-weight:700;margin-top:3px}
+.tracks{flex:1;display:flex;flex-direction:column;background:#0a0a0a;overflow:hidden}.tracks-toolbar{height:34px;background:linear-gradient(90deg,#2a2a3d,#1e1e2e);display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#ddd}.tracks-toolbar b{color:#ff2d95}
+.ruler{height:27px;background:#262626;display:flex}.ruler span{width:80px;min-width:80px;border-left:1px solid #444;padding-left:5px;font-size:10px;color:#00e5ff;line-height:27px}
+.track-head{height:82px;display:flex;border-bottom:1px solid #222}.th-left{width:290px;background:linear-gradient(180deg,#333,#222);border-right:1px solid #111;display:flex;align-items:center;padding:0 8px;gap:9px;flex-shrink:0}
+.th-color{width:5px;height:100%;background:linear-gradient(180deg,#00e5ff,#ff2d95);box-shadow:0 0 12px #00e5ff}.th-icon{width:38px;height:38px;background:linear-gradient(135deg,#00e5ff,#ff2d95);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.th-name{font-weight:800;color:#fff;font-size:13px}.th-sub{font-size:10px;color:#aaa}.th-knobs{display:flex;gap:10px;margin-left:auto}.logic-pan-small{width:38px}.logic-pan-small .logic-knob-ring{width:38px;height:38px}.logic-pan-small .logic-knob-line{height:12px;top:3px}.logic-pan-small .logic-knob-center{width:5px;height:5px}.logic-pan-val-small{font-size:9px;text-align:center;margin-top:14px;color:#fff;font-family:monospace}
+.lane{flex:1;background-image:linear-gradient(90deg,#232323 1px,transparent 1px);background-size:80px 100%;position:relative}.playhead{position:absolute;top:0;bottom:0;left:0;width:2px;background:#ff2d95;box-shadow:0 0 12px #ff2d95;z-index:20}.playhead::before{content:"";position:absolute;top:0;left:-5px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:9px solid #ff2d95}
+.region{position:absolute;top:10px;left:80px;width:320px;height:62px;background:linear-gradient(135deg,#00e5ff,#0057ff);border:1px solid #00e5ff;border-radius:8px;padding:7px;font-size:11px}.region small{display:block;font-size:9px;opacity:.9}.wave{display:flex;gap:2px;align-items:center;margin-top:6px}.wave i{width:3px;background:rgba(255,255,255,.85);border-radius:2px}
+.empty-area{flex:1;background:#0a0a0a;display:flex;align-items:center;justify-content:center}.bottom-scroll{height:12px;background:#1a1a1a;display:flex;align-items:center;padding:0 4px}.bottom-scroll div{width:240px;height:6px;background:linear-gradient(90deg,#00e5ff,#ff2d95);border-radius:4px}
+</style>
+</head>
 <body>
 <div class="topbar">
-<div style="display:flex;align-items:center">
-<div class="traffic"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div>
-<div class="left-tools"><div class="tool">▦</div><div class="tool">◉</div><div class="tool">?</div><div class="tool">▭</div></div>
-</div>
-<div class="transport">
-<button class="tbtn" onclick="toStart()">⏮</button><button class="tbtn" onclick="back()">⏪</button><button class="tbtn" onclick="stop()">⏹</button><button class="tbtn" id="btnPlay" onclick="togglePlay()">▶</button><button class="tbtn" id="btnRec" onclick="toggleRec()" title="Grabar">●</button><button class="tbtn" onclick="importAudioFile()" title="Importar audio">＋ Audio</button><button class="tbtn">↻</button>
-<div class="lcd-wrap"><div class="lcd-title" id="projectTitle">EC Audio 29 - Pistas</div><div class="lcd"><div><b id="lcdBar">001 1 1</b><span>Compás Tempo</span></div><div class="sep"></div><div><b id="tempoValue">120</b><span>Tempo</span></div><div class="sep"></div><div><b>4/4</b><span>Compás</span></div><div class="sep"></div><div><b>Do may.</b><span>Tono</span></div></div></div>
-</div>
-<div class="right-top"><span>✎</span><span>🎚️</span><span>▦</span><span class="pill1234">1234 ⚠</span><div class="master-slider" id="masterSlider"><div class="master-knob" id="masterKnob"></div></div><button class="tool" type="button" onclick="openSettings()" title="Ajustes">⚙️</button></div>
+<div style="display:flex;align-items:center"><div class="traffic"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div><div class="left-tools"><div class="tool">▦</div><div class="tool">◉</div><div class="tool">?</div><div class="tool">▭</div></div></div>
+<div class="transport"><button class="tbtn" onclick="toStart()">⏮</button><button class="tbtn" onclick="back()">⏪</button><button class="tbtn" onclick="stop()">⏹</button><button class="tbtn" id="btnPlay" onclick="togglePlay()">▶</button><button class="tbtn" id="btnRec" onclick="toggleRec()">●</button><button class="tbtn">↻</button><div class="lcd-wrap"><div class="lcd-title" id="projectTitle">EC Audio 29 - Pistas</div><div class="lcd"><div><b id="lcdBar">001 1 1</b><span>Compás Tempo</span></div><div class="sep"></div><div><b id="tempoValue">120</b><span>Tempo</span></div><div class="sep"></div><div><b>4/4</b><span>Compás</span></div><div class="sep"></div><div><b>Do may.</b><span>Tono</span></div></div></div></div>
+<div class="right-top"><span>✎</span><span>🎚️</span><span>▦</span><span class="pill1234">1234 ⚠</span><div class="master-slider" id="masterSlider"><div class="master-knob" id="masterKnob"></div></div><button class="tool" onclick="openSettings()" title="Ajustes">⚙️</button></div>
 </div>
 <div class="workspace">
 <div class="inspector">
 <div class="ins-title">Pasaje: Valores de...or omisión</div>
-<div class="ins-row"><span>Silenciar:</span><b>◇</b></div>
-<div class="ins-row"><span>Loop:</span><b>◇</b></div>
-<div class="ins-row"><span>Cuantizar:</span><b class="pink">No</b></div>
-<div class="ins-row"><span>Q-Swing:</span><b>◇</b></div>
-<div class="ins-row"><span>Transposición:</span><b>◇</b></div>
-<div class="ins-row"><span>Afinación precisa:</span><b>◇</b></div>
-<div class="ins-row"><span>Flex y seguir:</span><b class="pink">No</b></div>
-<div class="ins-row"><span>Ganancia:</span><b>◇</b></div>
-<div class="ins-row"><span>▶ Más</span><span></span></div>
+<div class="ins-row"><span>Silenciar:</span><b>◇</b></div><div class="ins-row"><span>Loop:</span><b>◇</b></div><div class="ins-row"><span>Cuantizar:</span><b class="pink">No</b></div><div class="ins-row"><span>Q-Swing:</span><b>◇</b></div><div class="ins-row"><span>Transposición:</span><b>◇</b></div><div class="ins-row"><span>Afinación precisa:</span><b>◇</b></div><div class="ins-row"><span>Flex y seguir:</span><b class="pink">No</b></div><div class="ins-row"><span>Ganancia:</span><b>◇</b></div><div class="ins-row"><span>▶ Más</span><span></span></div>
 <div class="ins-title">Pista: Audio 1</div>
-<div class="ins-row"><span>Icono:</span><b class="cyan">〰️ 🎵</b></div>
-<div class="ins-row"><span>Canal:</span><b>Audio 1</b></div>
-<div class="ins-row"><span>Modo bloqueo:</span><b class="pink">Pre-fader</b></div>
-<div class="ins-row"><span>Q-Referencia:</span><b class="cyan">▣</b></div>
-<div class="ins-row"><span>Modo Flex:</span><b class="pink">No</b></div>
+<div class="ins-row"><span>Icono:</span><b class="cyan">〰️ 🎵</b></div><div class="ins-row"><span>Canal:</span><b>Audio 1</b></div><div class="ins-row"><span>Modo bloqueo:</span><b class="pink">Pre-fader</b></div><div class="ins-row"><span>Q-Referencia:</span><b class="cyan">▣</b></div><div class="ins-row"><span>Modo Flex:</span><b class="pink">No</b></div>
 <div class="channel-area">
-<!-- CANAL AUDIO 1 -->
-<div class="strip">
-<div style="font-size:11px">7 ⚙️</div>
-<div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot">◎ Input 1</div><div class="slot dark">Audio FX</div><div class="slot dark">Sends</div><div class="slot">Sal estéreo</div><div class="slot dark">Grupo</div><div class="slot green">Read</div>
-<!-- RUEDA LOGIC PRO PAN - AUDIO 1 -->
-<div class="logic-knob"><div class="logic-knob-ring" id="pan1"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div></div>
-<div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
-<div class="logic-knob-val" id="pan1Val">C</div>
-<div class="fader-wrap"><div class="fader-track" id="fTrack1"><div class="fader-cap" id="fCap1"></div></div><div class="vu"><div class="vu-fill" id="vu1"></div></div></div>
-<div class="ms-row"><button class="ms" id="m1" onclick="toggleMS('m1')">M</button><button class="ms s-on" id="s1" onclick="toggleMS('s1')">S</button></div>
-<div style="font-size:10px">Audio 1</div>
-</div>
-<!-- CANAL STEREO OUT -->
-<div class="strip">
-<div style="font-size:11px">⚙️</div>
-<div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot dark">Audio FX</div><div class="slot dark">Grupo</div><div class="slot green">Read</div>
-<!-- RUEDA LOGIC PRO PAN - STEREO OUT -->
-<div class="logic-knob"><div class="logic-knob-ring" id="pan2"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#ff2d95"></div></div></div>
-<div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
-<div class="logic-knob-val" id="pan2Val">C</div>
-<div class="fader-wrap"><div class="fader-track" id="fTrack2"><div class="fader-cap" id="fCap2"></div></div><div class="vu"><div class="vu-fill" id="vu2"></div></div></div>
-<div class="ms-row"><button class="ms" id="m2" onclick="toggleMS('m2')">M</button><button class="ms">Bnc</button></div>
-<div style="font-size:10px">Stereo Out</div>
-</div>
+<div class="strip"><div style="font-size:11px">7 ⚙️</div><div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot">◎ Input 1</div><div class="slot dark">Audio FX</div><div class="slot dark">Sends</div><div class="slot">Sal estéreo</div><div class="slot dark">Grupo</div><div class="slot green">Read</div><div class="logic-knob"><div class="logic-knob-ring" id="pan1"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-knob-val" id="pan1Val">C</div><div class="fader-wrap"><div class="fader-track" id="fTrack1"><div class="fader-cap" id="fCap1"></div></div><div class="vu"><div class="vu-fill" id="vu1"></div></div></div><div class="ms-row"><button class="ms" id="m1" onclick="toggleMS('m1')">M</button><button class="ms s-on" id="s1" onclick="toggleMS('s1')">S</button></div><div style="font-size:10px">Audio 1</div></div>
+<div class="strip"><div style="font-size:11px">⚙️</div><div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot dark">Audio FX</div><div class="slot dark">Grupo</div><div class="slot green">Read</div><div class="logic-knob"><div class="logic-knob-ring" id="pan2"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#ff2d95"></div></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-knob-val" id="pan2Val">C</div><div class="fader-wrap"><div class="fader-track" id="fTrack2"><div class="fader-cap" id="fCap2"></div></div><div class="vu"><div class="vu-fill" id="vu2"></div></div></div><div class="ms-row"><button class="ms" id="m2" onclick="toggleMS('m2')">M</button><button class="ms">Bnc</button></div><div style="font-size:10px">Stereo Out</div></div>
 </div>
 </div>
 <div class="tracks">
-<div class="tracks-toolbar"><div><button class="tool" type="button" onclick="openMixer()" title="Abrir Mixer">🎚 Mixer</button> Edición ▾   Funciones ▾   Visualización ▾   ▦ ▦ ⚙️</div><div>Ajuste: <b>Inteligente</b>   Arrastre: <b>Sin superpos.</b></div><div>🎧 ⏸ ↕ ⚙️</div></div>
+<div class="tracks-toolbar"><div><button class="tool" onclick="openMixer()" title="Abrir Mixer">🎚 Mixer</button> Edición ▾ &nbsp; Funciones ▾ &nbsp; Visualización ▾ &nbsp; ▦ ▦ ⚙️</div><div>Ajuste: <b>Inteligente</b> &nbsp; Arrastre: <b>Sin superpos.</b></div><div>🎧 ⏸ ↕ ⚙️</div></div>
 <div class="ruler"><span>1</span><span>3</span><span>5</span><span>7</span><span>9</span><span>11</span><span>13</span><span>15</span><span>17</span><span>19</span><span>21</span><span>23</span><span>25</span><span>27</span><span>29</span><span>31</span></div>
-<div class="track-head">
-<div class="th-left">
-<div class="th-color"></div><div class="th-icon">🎵</div>
-<div><div class="th-name">Audio 1</div><div class="th-sub">Audio • Input 1</div><div style="display:flex;gap:5px;margin-top:5px"><button class="ms">M</button><button class="ms s-on">S</button><button class="ms" style="background:#ff7a00;color:#fff">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div></div>
-<!-- RUEDAS LOGIC PRO EN EL HEADER - YA SIN BOLAS -->
-<div class="th-knobs">
-<div class="logic-pan-small">
-<div class="logic-knob-ring" id="thVol"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#fff"></div></div>
-<div class="logic-knob-labels"><span>-∞</span><span>+6</span></div>
-<div class="logic-pan-val-small" id="thVolVal">0.0 dB</div>
-</div>
-<div class="logic-pan-small">
-<div class="logic-knob-ring" id="thPan"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div>
-<div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
-<div class="logic-pan-val-small" id="thPanVal">C</div>
-</div>
-</div>
-</div>
-<div class="lane" id="lane"><div class="playhead" id="playhead"></div></div>
-</div>
-<div class="empty-area"></div>
+<div class="track-head"><div class="th-left"><div class="th-color"></div><div class="th-icon">🎵</div><div><div class="th-name">Audio 1</div><div class="th-sub">Audio • Input 1</div><div style="display:flex;gap:5px;margin-top:5px"><button class="ms">M</button><button class="ms s-on">S</button><button class="ms" style="background:#ff7a00;color:#fff">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div></div><div class="th-knobs"><div class="logic-pan-small"><div class="logic-knob-ring" id="thVol"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#fff"></div></div><div class="logic-knob-labels"><span>-∞</span><span>+6</span></div><div class="logic-pan-val-small" id="thVolVal">0.0 dB</div></div><div class="logic-pan-small"><div class="logic-knob-ring" id="thPan"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-pan-val-small" id="thPanVal">C</div></div></div></div><div class="lane" id="lane"><div class="region">🎤 Audio 1 - Take 1<small>Grabación • 4 compases</small><div class="wave"><i style="height:8px"></i><i style="height:14px"></i><i style="height:18px"></i><i style="height:10px"></i><i style="height:16px"></i><i style="height:12px"></i></div></div><div class="playhead" id="playhead"></div></div></div>
+<div class="empty-area"><button style="background:linear-gradient(90deg,#00e5ff,#ff2d95);color:#fff;padding:10px 16px;border-radius:8px;font-weight:800" onclick="alert('Nueva pista 🎶')">+ Nueva Pista</button></div>
 <div class="bottom-scroll"><div></div></div>
 </div>
 </div>
-
-<script defer="True" src="js/interfaz.js"></script></body>
+<script>
+let playing=false,rec=false,timer=null,pos=0,step=0,audioCtx=null,master=null,panNode1=null,panNode2=null;
+function initAudio(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=.8;panNode1=audioCtx.createStereoPanner();panNode2=audioCtx.createStereoPanner();panNode1.connect(master);panNode2.connect(master);master.connect(audioCtx.destination);}if(audioCtx.state==='suspended')audioCtx.resume();}
+function kick(p){initAudio();let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.setValueAtTime(140,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(40,audioCtx.currentTime+.25);g.gain.setValueAtTime(.5,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.25);o.connect(g);g.connect(p||master);o.start();o.stop(audioCtx.currentTime+.25);}
+function hihat(p){initAudio();let len=audioCtx.sampleRate*.05,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;let s=audioCtx.createBufferSource();s.buffer=buf;let f=audioCtx.createBiquadFilter();f.type='highpass';f.frequency.value=7000;let g=audioCtx.createGain();g.gain.setValueAtTime(.12,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.01,audioCtx.currentTime+.05);s.connect(f);f.connect(g);g.connect(p||master);s.start();}
+function togglePlay(){initAudio();playing=!playing;document.getElementById('btnPlay').classList.toggle('on-play',playing);if(playing){timer=setInterval(()=>{step++;pos+=3;if(pos>900)pos=0;document.getElementById('playhead').style.left=pos+'px';document.getElementById('lcdBar').textContent='00'+(Math.floor(pos/80)+1)+' 1 1';if(step%8===0)kick(panNode1);if(step%4===0)hihat(panNode1);document.getElementById('vu1').style.height=(Math.random()*60+30)+'%';document.getElementById('vu2').style.height=(Math.random()*60+30)+'%';},60);}else{clearInterval(timer);document.getElementById('vu1').style.height='6%';document.getElementById('vu2').style.height='6%';}}
+function stop(){playing=false;clearInterval(timer);document.getElementById('btnPlay').classList.remove('on-play');pos=0;document.getElementById('playhead').style.left='0px';document.getElementById('lcdBar').textContent='001 1 1';}
+function toStart(){stop();}
+function back(){pos=Math.max(0,pos-80);document.getElementById('playhead').style.left=pos+'px';}
+function toggleRec(){rec=!rec;document.getElementById('btnRec').classList.toggle('on-rec',rec);}
+function toggleMS(id){document.getElementById(id).classList.toggle('m-on');document.getElementById(id).classList.toggle('s-on');}
+function openSettings(){alert('⚙️ Ajustes EC Audio 29\nTempo, Tono, Audio, Guardado');}
+function openMixer(){alert('🎚 Mixer - Audio 1 + Stereo Out');}
+function makeKnob(id,valId,isPan,panNode){let el=document.getElementById(id),val=0,drag=false,sy=0,sv=0;el.addEventListener('mousedown',e=>{drag=true;sy=e.clientY;sv=val;});window.addEventListener('mousemove',e=>{if(!drag)return;val=Math.max(-100,Math.min(100,sv+(sy-e.clientY)*.8));el.style.transform='rotate('+(val*1.35)+'deg)';if(isPan){document.getElementById(valId).textContent=val===0?'C':(val<0?Math.round(Math.abs(val))+'L':Math.round(val)+'R');if(panNode&&audioCtx)panNode.pan.value=val/100;}else{document.getElementById(valId).textContent=(val/100*6).toFixed(1)+' dB';}});window.addEventListener('mouseup',()=>drag=false);el.addEventListener('dblclick',()=>{val=0;el.style.transform='rotate(0deg)';document.getElementById(valId).textContent=isPan?'C':'0.0 dB';});}
+makeKnob('pan1','pan1Val',true,panNode1);makeKnob('pan2','pan2Val',true,panNode2);makeKnob('thVol','thVolVal',false,null);makeKnob('thPan','thPanVal',true,panNode1);
+function makeFader(c,t){let cap=document.getElementById(c),tr=document.getElementById(t),drag=false;cap.addEventListener('mousedown',()=>drag=true);window.addEventListener('mousemove',e=>{if(!drag)return;let r=tr.getBoundingClientRect();let y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));cap.style.top=y+'px';if(master)master.gain.value=1-(y/(r.height-33));});window.addEventListener('mouseup',()=>drag=false);}
+makeFader('fCap1','fTrack1');makeFader('fCap2','fTrack2');
+let mk=document.getElementById('masterKnob'),ms=document.getElementById('masterSlider'),mdrag=false;mk.addEventListener('mousedown',()=>mdrag=true);window.addEventListener('mousemove',e=>{if(!mdrag)return;let r=ms.getBoundingClientRect();let x=Math.max(0,Math.min(r.width-18,e.clientX-r.left));mk.style.left=x+'px';if(master)master.gain.value=x/(r.width-18);});window.addEventListener('mouseup',()=>mdrag=false);
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();togglePlay();}});
+</script>
+</body>
 </html>
