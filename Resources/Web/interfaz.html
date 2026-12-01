@@ -270,7 +270,17 @@ window.ecAudioRecordingLevel=function(level){
 #ecVstPanel{position:fixed;right:18px;top:72px;width:320px;max-height:70vh;overflow:auto;background:#11131c;border:1px solid #4a5268;padding:12px;border-radius:12px;z-index:450;display:none}
 </style>
 <div id="ecEditOverlay" style="display:none"></div>
-<div id="ecVstPanel"><b>Audio Units disponibles</b><p style="color:#aaa;font-size:11px;margin:8px 0">Se muestran Audio Units de efecto disponibles en macOS. VST2/VST3 no están soportados en esta versión.</p><div id="ecVstList"></div><button onclick="document.getElementById('ecVstPanel').style.display='none'">Cerrar</button></div>
+<div id="ecVstPanel">
+ <div style="display:flex;justify-content:space-between;align-items:center"><b>Biblioteca de efectos</b><button onclick="document.getElementById('ecVstPanel').style.display='none'">✕</button></div>
+ <input id="ecPluginSearch" type="search" placeholder="Buscar plugin o fabricante..." style="width:100%;margin:10px 0;padding:9px;background:#080b12;color:#fff;border:1px solid #3c4962;border-radius:7px">
+ <div style="display:flex;gap:6px;margin-bottom:10px"><button class="ecPluginFilter" data-filter="all">Todos</button><button class="ecPluginFilter" data-filter="apple">Apple</button><button class="ecPluginFilter" data-filter="third">Terceros</button></div>
+ <div style="font-size:11px;color:#8e9bb2;margin-bottom:8px">Audio Units de efecto instalados en macOS</div>
+ <div id="ecVstList"></div>
+ <hr style="border-color:#30394b;margin:12px 0">
+ <b>Cadena de efectos · Pista <span id="ecPluginTrack">1</span></b>
+ <div id="ecPluginChain" style="margin-top:8px"></div>
+ <div id="ecPluginParameters" style="margin-top:10px"></div>
+</div>
 <script>
 (function(){
  let selectedRegion=null,clipboard=null,loop=null,loopTimer=null,bpm=120,beats=4;
@@ -278,21 +288,72 @@ window.ecAudioRecordingLevel=function(level){
  const lane=()=>selectedRegion?.closest('.lane');
  const allRegions=()=>Array.from(document.querySelectorAll('.lane .region'));
 
- window.ecAudioUnitsLoaded=function(data){
-  let units=[];try{units=JSON.parse(data.json||'[]');}catch(_){}
-  const root=document.getElementById('ecVstList');if(!root)return;root.innerHTML='';
-  const groups={};units.forEach(u=>{(groups[u.manufacturer]??=[]).push(u);});
-  Object.keys(groups).sort().forEach(company=>{
-   const section=document.createElement('details');section.open=true;
-   const title=document.createElement('summary');title.textContent='Fabricante '+company+' ('+groups[company].length+')';section.appendChild(title);
-   groups[company].forEach(unit=>{
-    const b=document.createElement('button');b.textContent=unit.name;b.style.display='block';b.style.width='100%';b.onclick=()=>send('loadAudioUnit',{manufacturer:parseInt(unit.manufacturer,16),subtype:Number(unit.subtype),trackID:window.ecSelectedTrack||'1'});section.appendChild(b);
-   });root.appendChild(section);
+ let ecPluginUnits=[],ecPluginFilter='all',ecPluginTrack='1';
+ function ecSendPlugin(action,payload={}){send(action,payload);}
+ function ecRenderPluginUnits(){
+  const root=document.getElementById('ecVstList');if(!root)return;
+  const query=(document.getElementById('ecPluginSearch')?.value||'').trim().toLowerCase();
+  const filtered=ecPluginUnits.filter(u=>{
+   const apple=/apple/i.test(u.manufacturerName||'')||u.manufacturer==='appl';
+   return (ecPluginFilter==='all'||(ecPluginFilter==='apple'?apple:!apple)) &&
+    ((u.name||'').toLowerCase().includes(query)||(u.manufacturerName||'').toLowerCase().includes(query));
   });
-  if(!units.length)root.textContent='No se encontraron Audio Units de efecto instalados.';
+  root.innerHTML='';
+  filtered.forEach(unit=>{
+   const b=document.createElement('button');b.type='button';b.textContent='＋ '+unit.name+'  ·  '+(unit.manufacturerName||unit.manufacturer);
+   b.style.cssText='display:block;width:100%;text-align:left;padding:9px;margin:4px 0;background:#171d2b;color:#eaf6ff;border:1px solid #303c55;border-radius:7px;cursor:pointer';
+   b.onclick=()=>ecSendPlugin('loadAudioUnit',{manufacturer:parseInt(unit.manufacturer,16),subtype:Number(unit.subtype),trackID:ecPluginTrack});
+   root.appendChild(b);
+  });
+  if(!filtered.length)root.textContent='No hay efectos que coincidan con la búsqueda.';
+ }
+ window.ecAudioUnitsLoaded=function(data){
+  try{ecPluginUnits=JSON.parse(data.json||'[]');}catch(_){ecPluginUnits=[];}
+  ecPluginUnits=ecPluginUnits.map(u=>({...u,manufacturerName:u.manufacturer}));
+  ecRenderPluginUnits();
  };
- window.ecAudioPluginLoaded=function(data){const s=document.createElement('div');s.textContent='Plugin cargado: '+data.name;s.style.color='#39ff88';document.getElementById('ecVstList')?.prepend(s);};
-
+ window.ecAudioPluginLoaded=function(data){
+  const root=document.getElementById('ecPluginChain');if(root){const note=document.createElement('div');note.textContent='Cargado: '+data.name;note.style.color='#39ff88';root.prepend(note);}
+ };
+ window.ecAudioPluginChainLoaded=function(data){
+  if(String(data.trackID)!==String(ecPluginTrack))return;
+  let chain=[];try{chain=JSON.parse(data.json||'[]');}catch(_){}
+  const root=document.getElementById('ecPluginChain');if(!root)return;root.innerHTML='';
+  if(!chain.length){root.textContent='Sin efectos insertados';return;}
+  chain.forEach((plugin,index)=>{
+   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:4px;margin:5px 0;padding:7px;background:#171d2b;border:1px solid #303c55;border-radius:7px';
+   const name=document.createElement('span');name.textContent=plugin.name;name.style.cssText='flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis';
+   const button=(label,fn,title)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.title=title;b.onclick=fn;b.style.cssText='padding:5px 7px;background:#242d40;color:#fff;border:1px solid #46536b;border-radius:5px';return b;};
+   row.append(name);
+   row.append(button(plugin.bypassed?'OFF':'ON',()=>ecSendPlugin('setPluginBypass',{trackID:ecPluginTrack,index,bypassed:!plugin.bypassed}),'Bypass'));
+   row.append(button('↑',()=>ecSendPlugin('movePlugin',{trackID:ecPluginTrack,from:index,to:Math.max(0,index-1)}),'Mover arriba'));
+   row.append(button('↓',()=>ecSendPlugin('movePlugin',{trackID:ecPluginTrack,from:index,to:Math.min(chain.length-1,index+1)}),'Mover abajo'));
+   row.append(button('⚙',()=>ecSendPlugin('getPluginParameters',{trackID:ecPluginTrack,index}),'Parámetros'));
+   row.append(button('×',()=>ecSendPlugin('removePlugin',{trackID:ecPluginTrack,index}),'Eliminar'));
+   root.append(row);
+  });
+ };
+ window.ecAudioPluginParametersLoaded=function(data){
+  if(String(data.trackID)!==String(ecPluginTrack))return;
+  let params=[];try{params=JSON.parse(data.json||'[]');}catch(_){}
+  const root=document.getElementById('ecPluginParameters');if(!root)return;root.innerHTML='<b style="font-size:12px">Parámetros del efecto</b>';
+  params.forEach(p=>{
+   const row=document.createElement('label');row.style.cssText='display:block;font-size:11px;color:#cbd6e8;margin:8px 0';
+   const title=document.createElement('span');title.textContent=p.name+' · '+Number(p.value).toFixed(2);title.style.display='block';
+   const input=document.createElement('input');input.type='range';input.min=p.min;input.max=p.max;input.step=(p.max-p.min)/500||0.01;input.value=p.value;input.style.width='100%';
+   input.oninput=()=>{title.textContent=p.name+' · '+Number(input.value).toFixed(2);ecSendPlugin('setPluginParameter',{trackID:ecPluginTrack,index:Number(data.index),address:p.address,value:Number(input.value)});};
+   row.append(title,input);root.append(row);
+  });
+  if(!params.length)root.append('Este plugin no expone parámetros genéricos.');
+ };
+ window.ecOpenPlugins=function(trackID){
+  ecPluginTrack=String(trackID||window.ecSelectedTrack||'1');
+  const panel=document.getElementById('ecVstPanel');if(!panel)return;
+  document.getElementById('ecPluginTrack').textContent=ecPluginTrack;
+  panel.style.display='block';ecSendPlugin('listAudioUnits');ecSendPlugin('getPluginChain',{trackID:ecPluginTrack});
+ };
+ document.getElementById('ecPluginSearch')?.addEventListener('input',ecRenderPluginUnits);
+ document.querySelectorAll('.ecPluginFilter').forEach(b=>b.addEventListener('click',()=>{ecPluginFilter=b.dataset.filter;ecRenderPluginUnits();}));
  function ensureRegionTools(){
   window.ecToggleLoop=function(){
    if(loop){loop=null;document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());send('clearLoop');}
