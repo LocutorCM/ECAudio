@@ -40,6 +40,7 @@ final class ECAudioEngine {
     private var recordingBitDepth = "32 bits flotante"
     private var recordingChannels = "Estéreo"
     private var configuredSampleRate: Double = 44100
+    private var lowLatencyEnabled = false
     private var masterVolume: Float = 0.85
     private var masterMuted = false
     private var auxVolume: Float = 1
@@ -95,6 +96,7 @@ final class ECAudioEngine {
         recordingBitDepth = settings["bitDepth"] as? String ?? recordingBitDepth
         recordingChannels = settings["recordChannels"] as? String ?? recordingChannels
         configuredSampleRate = settings["sampleRate"] as? Double ?? configuredSampleRate
+        setLowLatencyMode(settings["swLowLat"] as? Bool ?? false)
         let wasRunning = engine.isRunning
         if wasRunning { engine.stop() }
         func assignDevice(_ uid: String?, to node: AVAudioIONode) throws {
@@ -296,6 +298,7 @@ final class ECAudioEngine {
                 try self.startEngineIfNeeded()
                 var track = self.makeTrackIfNeeded(trackID)
                 self.engine.attach(unit)
+                unit.auAudioUnit.shouldBypassEffect = self.lowLatencyEnabled
                 self.engine.disconnectNodeOutput(track.timePitch)
                 if let previous = track.plugins.last {
                     self.engine.disconnectNodeOutput(previous)
@@ -396,17 +399,26 @@ final class ECAudioEngine {
         tracks[trackID] = track
     }
 
+    func setLowLatencyMode(_ enabled: Bool) {
+        lowLatencyEnabled = enabled
+        for track in tracks.values {
+            track.equalizer.bypass = !track.eqEnabled || enabled
+            track.compressor.bypass = !track.compressorEnabled || enabled
+            track.plugins.forEach { $0.auAudioUnit.shouldBypassEffect = enabled }
+        }
+    }
+
     func setEQEnabled(_ enabled: Bool, trackID: String) {
         var track = makeTrackIfNeeded(trackID)
         track.eqEnabled = enabled
-        track.equalizer.bypass = !enabled
+        track.equalizer.bypass = !enabled || lowLatencyEnabled
         tracks[trackID] = track
     }
 
     func setCompressorEnabled(_ enabled: Bool, trackID: String) {
         var track = makeTrackIfNeeded(trackID)
         track.compressorEnabled = enabled
-        track.compressor.bypass = !enabled
+        track.compressor.bypass = !enabled || lowLatencyEnabled
         tracks[trackID] = track
     }
 
