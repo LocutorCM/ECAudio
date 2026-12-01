@@ -5,8 +5,31 @@ import CoreAudio
 import Darwin
 
 final class ECAudioEngine {
-    private struct Track {
+    private final class AudioClip {
+        let id: String
         let player: AVAudioPlayerNode
+        let file: AVAudioFile
+        let sourceURL: URL
+        var timelineStartSeconds: Double
+        var sourceStartFrame: AVAudioFramePosition
+        var frameCount: AVAudioFrameCount
+
+        init(id: String, player: AVAudioPlayerNode, file: AVAudioFile, sourceURL: URL, timelineStartSeconds: Double, sourceStartFrame: AVAudioFramePosition, frameCount: AVAudioFrameCount) {
+            self.id = id
+            self.player = player
+            self.file = file
+            self.sourceURL = sourceURL
+            self.timelineStartSeconds = timelineStartSeconds
+            self.sourceStartFrame = sourceStartFrame
+            self.frameCount = frameCount
+        }
+
+        var durationSeconds: Double { Double(frameCount) / file.processingFormat.sampleRate }
+        var sourceStartSeconds: Double { Double(sourceStartFrame) / file.processingFormat.sampleRate }
+    }
+
+    private struct Track {
+        let sourceMixer: AVAudioMixerNode
         let mixer: AVAudioMixerNode
         let sendNode: AVAudioMixerNode
         let equalizer: AVAudioUnitEQ
@@ -15,9 +38,7 @@ final class ECAudioEngine {
         var plugins: [AVAudioUnit]
         var outputGroup: String
         var inputChannel: Int
-        var timelineStartSeconds: Double
-        var file: AVAudioFile?
-        var sourceURL: URL?
+        var clips: [AudioClip]
         var volume: Float
         var pan: Float
         var isMuted: Bool
@@ -198,20 +219,75 @@ final class ECAudioEngine {
         }
     }
 
-    func importAudio(url: URL, trackID: String, startSeconds: Double = 0) throws {
+    @discardableResult
+    func importAudio(url: URL, trackID: String, startSeconds: Double = 0, sourceStartSeconds: Double = 0, durationSeconds: Double? = nil, regionID: String = UUID().uuidString) throws -> String {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
-        track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, sendNode: track.sendNode, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, outputGroup: track.outputGroup, inputChannel: track.inputChannel, timelineStartSeconds: max(0,startSeconds), file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
+        let sampleRate = file.processingFormat.sampleRate
+        let sourceStart = max(0, min(file.length, AVAudioFramePosition(sourceStartSeconds * sampleRate)))
+        let availableFrames = max(0, file.length - sourceStart)
+        let requestedFrames = durationSeconds.map { AVAudioFramePosition(max(0, $0) * sampleRate) } ?? availableFrames
+        let frames = AVAudioFrameCount(max(0, min(availableFrames, requestedFrames)))
+        guard frames > 0 else {
+            throw NSError(domain: "ECAudio", code: 62, userInfo: [NSLocalizedDescriptionKey: "La región de audio no contiene muestras válidas."])
+        }
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        engine.connect(player, to: track.sourceMixer, format: nil)
+        let clip = AudioClip(id: regionID, player: player, file: file, sourceURL: url, timelineStartSeconds: max(0, startSeconds), sourceStartFrame: sourceStart, frameCount: frames)
+        var updated = track
+        updated.clips.append(clip)
+        tracks[trackID] = updated
         try startEngineIfNeeded()
+        return regionID
+    }
+
+    func removeAudioRegion(trackID: String, regionID: String) {
+        guard var track = tracks[trackID], let index = track.clips.firstIndex(where: { $0.id == regionID }) else { return }
+        let clip = track.clips.remove(at: index)
+        clip.player.stop()
+        engine.disconnectNodeOutput(clip.player)
+        engine.detach(clip.player)
+        tracks[trackID] = track
+    }
+
+    func splitAudioRegion(trackID: String, regionID: String, offsetSeconds: Double) throws -> [String] {
+        guard var track = tracks[trackID], let index = track.clips.firstIndex(where: { $0.id == regionID }) else {
+            throw NSError(domain: "ECAudio", code: 63, userInfo: [NSLocalizedDescriptionKey: "No se encontró la región seleccionada."])
+        }
+        let original = track.clips[index]
+        let rate = original.file.processingFormat.sampleRate
+        let splitFrames = AVAudioFramePosition(offsetSeconds * rate)
+        let leftFrames = max(0, min(AVAudioFramePosition(original.frameCount), splitFrames))
+        let rightFrames = AVAudioFramePosition(original.frameCount) - leftFrames
+        guard leftFrames > 0, rightFrames > 0 else {
+            throw NSError(domain: "ECAudio", code: 64, userInfo: [NSLocalizedDescriptionKey: "El punto de división debe quedar dentro de la región."])
+        }
+        original.player.stop()
+        engine.disconnectNodeOutput(original.player)
+        engine.detach(original.player)
+        let leftID = UUID().uuidString
+        let rightID = UUID().uuidString
+        let leftPlayer = AVAudioPlayerNode()
+        let rightPlayer = AVAudioPlayerNode()
+        engine.attach(leftPlayer); engine.attach(rightPlayer)
+        engine.connect(leftPlayer, to: track.sourceMixer, format: nil)
+        engine.connect(rightPlayer, to: track.sourceMixer, format: nil)
+        let left = AudioClip(id: leftID, player: leftPlayer, file: original.file, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds, sourceStartFrame: original.sourceStartFrame, frameCount: AVAudioFrameCount(leftFrames))
+        let right = AudioClip(id: rightID, player: rightPlayer, file: original.file, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds + Double(leftFrames) / rate, sourceStartFrame: original.sourceStartFrame + leftFrames, frameCount: AVAudioFrameCount(rightFrames))
+        track.clips.replaceSubrange(index...index, with: [left, right])
+        tracks[trackID] = track
+        return [leftID, rightID]
     }
 
     func removeTrackAudio(trackID: String) {
         guard var track = tracks[trackID] else { return }
-        track.player.stop()
-        track.file = nil
-        track.sourceURL = nil
-        track.timelineStartSeconds = 0
+        for clip in track.clips {
+            clip.player.stop()
+            engine.disconnectNodeOutput(clip.player)
+            engine.detach(clip.player)
+        }
+        track.clips.removeAll()
         tracks[trackID] = track
     }
 
@@ -226,55 +302,61 @@ final class ECAudioEngine {
     func play(fromSeconds: Double = 0) throws {
         try startEngineIfNeeded()
         isPlaying = true
-        var activeTracks: [(String, Track)] = []
-        for (id, track) in tracks {
-            guard let file = track.file else { continue }
-            track.player.stop()
-            let rate = file.processingFormat.sampleRate
-            let regionStart = max(0,track.timelineStartSeconds)
-            let playbackStart = max(max(0,fromSeconds),regionStart)
-            let sourceOffset = max(0,playbackStart-regionStart)
-            let requestedFrame = max(0,min(file.length,AVAudioFramePosition(sourceOffset*rate)))
-            if loopEnabled && regionStart <= loopStartSeconds {
-                scheduleLoopSegment(for: track.player, file: file, trackID: id, firstFrame: requestedFrame)
-                activeTracks.append((id, track))
-            } else if requestedFrame < file.length {
-                let relativeStart=AVAudioFramePosition(max(0,playbackStart-fromSeconds)*rate)
-                let when=AVAudioTime(sampleTime:relativeStart,atRate:rate)
-                track.player.scheduleSegment(file, startingFrame: requestedFrame, frameCount: AVAudioFrameCount(file.length-requestedFrame), at: when)
-                activeTracks.append((id, track))
+        var active: [(AudioClip, Track)] = []
+        for (trackID, track) in tracks {
+            for clip in track.clips {
+                clip.player.stop()
+                let rate = clip.file.processingFormat.sampleRate
+                let clipStart = max(0, clip.timelineStartSeconds)
+                let clipEnd = clipStart + clip.durationSeconds
+                let playbackStart = max(max(0, fromSeconds), clipStart)
+                guard playbackStart < clipEnd else { continue }
+                if loopEnabled && clipStart <= loopStartSeconds && clipEnd > loopStartSeconds {
+                    let offsetFrames = AVAudioFramePosition(max(0, playbackStart - clipStart) * rate)
+                    let firstFrame = clip.sourceStartFrame + min(AVAudioFramePosition(clip.frameCount), offsetFrames)
+                    scheduleLoopSegment(for: clip, firstFrame: firstFrame)
+                } else {
+                    let offsetFrames = AVAudioFramePosition(max(0, playbackStart - clipStart) * rate)
+                    let requestedFrame = clip.sourceStartFrame + min(AVAudioFramePosition(clip.frameCount), offsetFrames)
+                    let remaining = AVAudioFramePosition(clip.frameCount) - offsetFrames
+                    if remaining > 0 {
+                        let relativeStart = AVAudioFramePosition(max(0, playbackStart - fromSeconds) * rate)
+                        let when = AVAudioTime(sampleTime: relativeStart, atRate: rate)
+                        clip.player.scheduleSegment(clip.file, startingFrame: requestedFrame, frameCount: AVAudioFrameCount(remaining), at: when)
+                    }
+                }
+                active.append((clip, track))
             }
         }
         let reportedLatency: (Track) -> TimeInterval = { track in
             track.equalizer.latency + track.compressor.latency + track.timePitch.latency + track.plugins.reduce(0) { $0 + $1.latency }
         }
-        let maximumLatency = latencyCompensationEnabled ? (activeTracks.map { reportedLatency($0.1) }.max() ?? 0) : 0
+        let maximumLatency = latencyCompensationEnabled ? (active.map { reportedLatency($0.1) }.max() ?? 0) : 0
         let commonHostTime = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.05)
-        for (_, track) in activeTracks {
+        for (clip, track) in active {
             let additionalDelay = latencyCompensationEnabled ? max(0, maximumLatency - reportedLatency(track)) : 0
             let start = AVAudioTime(hostTime: commonHostTime + AVAudioTime.hostTime(forSeconds: additionalDelay))
-            track.player.play(at: start)
+            clip.player.play(at: start)
         }
     }
 
-    private func scheduleLoopSegment(for player: AVAudioPlayerNode, file: AVAudioFile, trackID: String, firstFrame: AVAudioFramePosition? = nil) {
+    private func scheduleLoopSegment(for clip: AudioClip, firstFrame: AVAudioFramePosition? = nil) {
         guard loopEnabled else { return }
-        let rate = file.processingFormat.sampleRate
-        let regionStart = tracks[trackID]?.timelineStartSeconds ?? 0
-        let loopStart = max(0, AVAudioFramePosition(max(0,loopStartSeconds-regionStart) * rate))
-        let loopEnd = min(file.length, AVAudioFramePosition(max(0,loopEndSeconds-regionStart) * rate))
-        let start = max(loopStart, min(firstFrame ?? loopStart, loopEnd))
-        let end = loopEnd
-        guard end > start else { return }
-        player.scheduleSegment(file, startingFrame: start, frameCount: AVAudioFrameCount(end - start), at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak player] _ in
-            guard let self, let player, self.loopEnabled, self.isPlaying else { return }
-            self.scheduleLoopSegment(for: player, file: file, trackID: trackID)
+        let rate = clip.file.processingFormat.sampleRate
+        let clipEndFrame = clip.sourceStartFrame + AVAudioFramePosition(clip.frameCount)
+        let loopStartFrame = clip.sourceStartFrame + AVAudioFramePosition(max(0, loopStartSeconds - clip.timelineStartSeconds) * rate)
+        let loopEndFrame = min(clipEndFrame, clip.sourceStartFrame + AVAudioFramePosition(max(0, loopEndSeconds - clip.timelineStartSeconds) * rate))
+        let start = max(loopStartFrame, min(firstFrame ?? loopStartFrame, loopEndFrame))
+        guard loopEndFrame > start else { return }
+        clip.player.scheduleSegment(clip.file, startingFrame: start, frameCount: AVAudioFrameCount(loopEndFrame - start), at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak clip] _ in
+            guard let self, let clip, self.loopEnabled, self.isPlaying else { return }
+            self.scheduleLoopSegment(for: clip)
         }
     }
 
     func stopPlayback() {
         isPlaying = false
-        for track in tracks.values { track.player.stop() }
+        for track in tracks.values { for clip in track.clips { clip.player.stop() } }
     }
 
     private func normalizedCopy(from sourceURL: URL) throws -> URL {
@@ -814,7 +896,7 @@ final class ECAudioEngine {
 
     private func makeTrackIfNeeded(_ id: String) -> Track {
         if let existing = tracks[id] { return existing }
-        let player = AVAudioPlayerNode()
+        let sourceMixer = AVAudioMixerNode()
         let equalizer = AVAudioUnitEQ(numberOfBands: 3)
         let dynamicsDescription = AudioComponentDescription(
             componentType: kAudioUnitType_Effect,
@@ -832,13 +914,13 @@ final class ECAudioEngine {
         let mixer = AVAudioMixerNode()
         let sendNode = AVAudioMixerNode()
         sendNode.outputVolume = 0
-        engine.attach(player)
+        engine.attach(sourceMixer)
         engine.attach(equalizer)
         engine.attach(compressor)
         engine.attach(timePitch)
         engine.attach(mixer)
         engine.attach(sendNode)
-        engine.connect(player, to: equalizer, format: nil)
+        engine.connect(sourceMixer, to: equalizer, format: nil)
         engine.connect(equalizer, to: compressor, format: nil)
         engine.connect(compressor, to: timePitch, format: nil)
         engine.connect(timePitch, to: mixer, format: nil)
@@ -847,7 +929,7 @@ final class ECAudioEngine {
             AVAudioConnectionPoint(node: sendNode, bus: 0)
         ], fromBus: 0, format: nil)
         engine.connect(sendNode, to: auxMixer, format: nil)
-        let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", inputChannel: 0, timelineStartSeconds: 0, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
+        let created = Track(sourceMixer: sourceMixer, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", inputChannel: 0, clips: [], volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
         return created
     }
