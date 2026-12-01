@@ -307,6 +307,17 @@ function syncProjectFromMain(project,focusBus){
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||!event.data||event.data.source!=='ecMain')return;
   if(event.data.type==='syncProject'){syncProjectFromMain(event.data.payload?.project,event.data.payload?.focusBus);return;}
+  if(event.data.type==='transport'){
+    const playing=!!event.data.payload?.playing;
+    document.getElementById('btnPlay')?.classList.toggle('active-play',playing);
+    const tempo=document.querySelector('.lcd-wrap .lcd div:nth-child(3) b');
+    if(tempo)tempo.textContent=String(event.data.payload?.tempo||120);
+    return;
+  }
+  if(event.data.type==='recording'){
+    document.getElementById('btnRec')?.classList.toggle('active-rec',!!event.data.payload?.recording);
+    return;
+  }
   if(event.data.type==='selectTrack'){
     const id=String(event.data.payload?.trackID||'1');
     document.querySelectorAll('.channel').forEach(ch=>ch.classList.toggle('selected-channel',ch.dataset.id===id));
