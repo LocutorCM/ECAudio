@@ -270,4 +270,8 @@ window.addEventListener('message',event=>{
     document.querySelectorAll('.channel').forEach(ch=>ch.classList.toggle('selected-channel',ch.dataset.id===id));
   }
   if(event.data.type==='addTrack'){addTrack();}
+  if(event.data.type==='showAux'){const b=document.querySelector('.mixer-toolbar button[onclick^="showAux"]');if(b)showAux(b);}
+  if(event.data.type==='showMaster'){const b=document.querySelector('.mixer-toolbar button[onclick^="showMaster"]');if(b)showMaster(b);}
+  if(event.data.type==='showAll'){const b=document.querySelector('.mixer-toolbar button[onclick^="showAll"]');if(b)showAll(b);}
+  if(event.data.type==='showAudio'){const b=document.querySelector('.mixer-toolbar button[onclick^="showAudio"]');if(b)showAudio(b);}
 });
