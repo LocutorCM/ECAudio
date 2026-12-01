@@ -328,6 +328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const p=mixerProject();window.__ecAudioProject=p;
                 try{localStorage.setItem('ecAudio29.project',JSON.stringify(p));}catch(_){}
                 ecSend('saveProject',{project:p});ecSend('applyMixerState',{state:p.mixerState});
+                document.getElementById('mixerFrame')?.contentWindow.postMessage({source:'ecMain',type:'syncProject',payload:{project:p}},'*');
               };
               window.toggleMS=function(id){
                 const el=document.getElementById(id);if(!el)return;
