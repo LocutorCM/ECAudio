@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const project = {
                   name: (document.getElementById('nombre')?.value || 'Mi proyecto').trim(),
                   templateName: window.elegido || 'Proyecto Vacío',
-                  template: ({'Hip Hop Trap':'beats','Pop':'pop','R&B Soul':'rnb','Electrónica':'electronic','Podcast':'podcast','Rock':'rock','Reguetón':'reggaeton','Lo-Fi':'lofi'}[window.elegido] || 'empty'),
+                  template: ({'Hip Hop Trap':'beats','Pop':'pop','R&B Soul':'rnb','Electrónica':'electronic','Podcast':'podcast','Rock':'rock','Reguetón':'reggaeton','Lo-Fi':'lofi'}[(typeof elegido !== 'undefined' ? elegido : '')] || 'empty'),
                   tempo: Math.max(40, Math.min(300, Number(document.getElementById('bpm')?.value || 120))),
                   key: document.getElementById('tono')?.value || 'Do mayor',
                   createdAt: new Date().toISOString()
@@ -191,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               if (addTrackButton) {
                 addTrackButton.onclick = () => {
                   ecTrackCount = Math.min(64, ecTrackCount + 1);
+                  const newTrackID = String(ecTrackCount);
                   const source = document.querySelector('.track-head');
                   if (source) {
                     const copy = source.cloneNode(true);
@@ -200,11 +201,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     const buttons = copy.querySelectorAll('.th-left button');
                     buttons.forEach((button,index) => {
                       button.onclick = () => {
-                        if (index === 0) { button.classList.toggle('m-on'); ecSend('trackMute',{trackID:String(ecTrackCount),muted:button.classList.contains('m-on')}); }
-                        if (index === 2) { ecArmedTrack=String(ecTrackCount); document.querySelectorAll('.th-left button:nth-of-type(3)').forEach(b=>b.classList.remove('r-on')); button.classList.add('r-on'); }
+                        if (index === 0) { button.classList.toggle('m-on'); ecSend('trackMute',{trackID:newTrackID,muted:button.classList.contains('m-on')}); }
+                        if (index === 2) { ecArmedTrack=newTrackID; document.querySelectorAll('.th-left button:nth-of-type(3)').forEach(b=>b.classList.remove('r-on')); button.classList.add('r-on'); }
                       };
                     });
-                    copy.addEventListener('click',()=>{ ecArmedTrack=String(ecTrackCount); });
+                    copy.addEventListener('click',()=>{ ecArmedTrack=newTrackID; });
                     const tracksArea=document.querySelector('.tracks');
                     const empty=document.querySelector('.empty-area');
                     if (tracksArea && empty) tracksArea.insertBefore(copy,empty);
