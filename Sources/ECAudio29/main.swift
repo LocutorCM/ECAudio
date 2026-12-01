@@ -645,7 +645,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 var preferences = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
                 for (key, value) in payload { preferences[key] = value }
                 try audioEngine.applySettings(preferences)
-                if let enabled = preferences["monitor"] as? Bool { try audioEngine.setInputMonitoring(enabled) }
+                if let enabled = preferences["monitor"] as? Bool {
+                    let hasInput = (preferences["inputDevice"] as? String) != "none"
+                    try audioEngine.setInputMonitoring(enabled && hasInput)
+                }
                 UserDefaults.standard.set(preferences, forKey: "ECAudio29.Settings")
                 sendToWeb("window.ecAudioSettingsApplied", values: [:])
             case "metronomeSetting":
