@@ -639,8 +639,12 @@ final class ECAudioEngine {
             if let limiter = master["limiter"] as? Bool { setMasterLimiterEnabled(limiter) }
         }
         if let solo = state["solo"] as? String, !solo.isEmpty {
-            for id in Array(tracks.keys) { setMuted(solo == "aux" || id != solo, trackID: id) }
-            setAuxMuted(solo != "aux")
+            for id in Array(tracks.keys) {
+                let manuallyMuted = trackStates[id]?["muted"] as? Bool ?? tracks[id]?.isMuted ?? false
+                setMuted(manuallyMuted || solo == "aux" || id != solo, trackID: id)
+            }
+            let auxManuallyMuted = aux["muted"] as? Bool ?? false
+            setAuxMuted(auxManuallyMuted || solo != "aux")
         }
     }
 
