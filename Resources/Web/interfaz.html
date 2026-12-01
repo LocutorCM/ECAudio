@@ -315,6 +315,12 @@ window.ecAudioRecordingLevel=function(level){
  window.ecSetTransportPlaying=function(playing,tempo){
   if(Number.isFinite(Number(tempo))){bpm=Math.max(40,Math.min(300,Number(tempo)));}
   if(playing)startMetronome(bpm);else stopMetronome();
+  const frame=document.getElementById('mixerFrame');
+  frame?.contentWindow?.postMessage({source:'ecMain',type:'transport',payload:{playing:!!playing,tempo:bpm}},'*');
+ };
+ window.ecSetRecordingState=function(recording){
+  const frame=document.getElementById('mixerFrame');
+  frame?.contentWindow?.postMessage({source:'ecMain',type:'recording',payload:{recording:!!recording}},'*');
  };
  function drawLoop(){document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());if(!loop){send('clearLoop');return;}const secondsPerBar=beats*60/bpm;send('setLoop',{startSeconds:(loop.start/80)*secondsPerBar,endSeconds:(loop.end/80)*secondsPerBar});document.querySelectorAll('.lane').forEach(l=>{const d=document.createElement('div');d.className='ec-loop-range';d.style.left=loop.start+'px';d.style.width=(loop.end-loop.start)+'px';l.appendChild(d);});}
  function toggleMetro(){
