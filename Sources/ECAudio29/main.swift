@@ -437,6 +437,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "trackPitch": audioEngine.setPitchSemitones(Float(payload["semitones"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
             case "trackVolume": audioEngine.setVolume(Float(payload["value"] as? Double ?? 1), trackID: payload["trackID"] as? String ?? "1")
             case "trackSendLevel": audioEngine.setSendLevel(Float(payload["value"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
+            case "trackGroup": audioEngine.setGroup(payload["group"] as? String ?? "Stereo Out", trackID: payload["trackID"] as? String ?? "1")
             case "auxVolume": audioEngine.setAuxVolume(Float(payload["value"] as? Double ?? 1))
             case "trackMute":
                 let trackID = payload["trackID"] as? String ?? "1"
