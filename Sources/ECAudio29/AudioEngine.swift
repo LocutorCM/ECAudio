@@ -105,6 +105,7 @@ final class ECAudioEngine {
         }
         try assignDevice(settings["outputDevice"] as? String, to: engine.outputNode)
         try assignDevice(settings["inputDevice"] as? String, to: engine.inputNode)
+        if (settings["inputDevice"] as? String) == "none" { inputMonitoringEnabled = false }
         let frameSizes: [UInt32] = [32,64,128,256,512,1024,2048,4096]
         let index = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
         let selectedOutput = (settings["outputDevice"] as? String).flatMap { deviceID(for: $0) }
@@ -467,6 +468,9 @@ final class ECAudioEngine {
 
     func startRecording(trackID: String) throws {
         guard !isRecording else { return }
+        if (appliedSettings["inputDevice"] as? String) == "none" {
+            throw NSError(domain: "ECAudio", code: 12, userInfo: [NSLocalizedDescriptionKey: "Selecciona un dispositivo de entrada en Ajustes para grabar."])
+        }
         try startEngineIfNeeded()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
