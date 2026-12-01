@@ -193,8 +193,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   window.ecAddTrackFromMixer({id:String(id),name:config.name||(config.typeName||setup.typeName||'Audio')+' '+id,typeName:config.typeName||setup.typeName||'Audio',input:config.input||setup.input||('Input '+id),color:config.color||setup.color,icon:config.icon||setup.icon});
                 }
               }
-              if(setup.record){ecArmedTrack='1';const arm=firstTrack?.querySelector('.th-left .ms:nth-child(3)');arm?.classList.add('r-on');}
-              if(setup.monitor)ecSend('inputMonitor',{enabled:true});
+              projectTracks.forEach((config,index)=>{
+                const id=String(config.id||index+1),row=document.querySelector('.track-head[data-track-id="'+id+'"]');
+                if(config.record){ecArmedTrack=id;row?.querySelector('.th-left .ms:nth-child(3)')?.classList.add('r-on');}
+              });
+              if(projectTracks.some(config=>config.monitor)||setup.monitor)ecSend('inputMonitor',{enabled:true});
               window.togglePlay=function(){
                 if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);ecSend('stop');document.getElementById('btnPlay')?.classList.remove('on-play');return;}
                 ecPlaying=true;document.getElementById('btnPlay')?.classList.add('on-play');
