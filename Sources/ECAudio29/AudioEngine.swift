@@ -696,6 +696,7 @@ final class ECAudioEngine {
             track.equalizer.bypass = !track.eqEnabled || enabled
             track.compressor.bypass = !track.compressorEnabled || enabled
             track.plugins.forEach { $0.auAudioUnit.shouldBypassEffect = enabled }
+            track.clips.forEach { $0.pitchUnit.bypass = enabled }
         }
     }
 
