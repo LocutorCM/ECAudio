@@ -171,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             """
         case "interface":
             pageSpecific = """
-              let ecPlaying=false, ecRecording=false, ecRecordActive=false, ecRecordTimer=0, ecTimer=0, ecLastFrame=0, ecPosition=0, ecArmedTrack='1';
+              let ecPlaying=false, ecRecording=false, ecRecordActive=false, ecRecordTimer=0, ecTimer=0, ecLastFrame=0, ecPosition=0, ecRecordStartPosition=0, ecArmedTrack='1';
               const ecSend=(action,payload={})=>window.__ecAudioSend(action,payload);
               const project=window.__ecAudioProject||{};
               const setup=project.trackSetup||{};
@@ -246,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     const punchRange=window.ecGetLoopRange?.();
                     if(ecRecording&&prefs.swPunch&&punchRange){
                       const inside=ecPosition>=punchRange.start&&ecPosition<punchRange.end;
-                      if(inside&&!ecRecordActive){ecRecordActive=true;ecSend('startRecording',{trackID:ecArmedTrack});}
+                      if(inside&&!ecRecordActive){ecRecordActive=true;ecRecordStartPosition=ecPosition;ecSend('startRecording',{trackID:ecArmedTrack});}
                       else if(!inside&&ecRecordActive){ecRecordActive=false;ecSend('stopRecording');}
                     }
                     const bar=document.getElementById('lcdBar');if(bar)bar.textContent=String(Math.floor(ecPosition/80)+1).padStart(3,'0')+' 1 1';
@@ -287,7 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   if(!ecRecording)return;
                   const range=window.ecGetLoopRange?.();
                   if(prefs.swPunch&&range)return;
-                  ecRecordActive=true;ecSend('startRecording',{trackID:ecArmedTrack});
+                  ecRecordActive=true;ecRecordStartPosition=ecPosition;ecSend('startRecording',{trackID:ecArmedTrack});
                 };
                 if(delay>0)ecRecordTimer=setTimeout(begin,delay);else begin();
               };
@@ -335,14 +335,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const id=String(data.trackID||'1');
                 const row=document.querySelector('.track-head[data-track-id="'+id+'"]');
                 const lane=row?.querySelector('.lane');if(!lane)return;
-                lane.querySelectorAll('.region').forEach(r=>r.remove());
-                const region=document.createElement('div');region.className='region';region.style.left='8px';region.style.width='320px';
+                const duration=Math.max(.05,Number(data.duration)||4);
+                const startSeconds=Number.isFinite(Number(data.startSeconds))?Number(data.startSeconds):ecPosition*4*60/(80*ecTempo);
+                const region=document.createElement('div');region.className='region';
+                region.style.left=Math.max(0,startSeconds*ecTempo/3)+'px';
+                region.style.width=Math.max(24,duration*ecTempo/3)+'px';
                 const caption=document.createElement('small');caption.textContent=data.name||'Audio importado';region.appendChild(caption);lane.appendChild(region);
-                const sub=row.querySelector('.th-sub');if(sub)sub.textContent='Audio • '+(data.name||'archivo');
+                const sub=row.querySelector('.th-sub');if(sub)sub.textContent=(row.querySelector('.th-name')?.textContent||'Audio')+' • '+(data.name||'archivo');
               };
               window.ecAudioRecordingFinished=function(data){
-                ecRecording=false;ecRecordActive=false;clearTimeout(ecRecordTimer);document.getElementById('btnRec')?.classList.remove('on-rec');
+                const prefs=window.__ecAudioSettings||{};
+                const latency=String(prefs.recordLatency||'Automático');
+                const sampleRate=Number(prefs.sampleRate)||44100;
+                const match=latency.match(/([+-]?\\d+)\\s*muestras/i);
+                let offsetSamples=match?Number(match[1]):0;
+                if(latency==='Automático'){
+                  const sizes=[32,64,128,256,512,1024,2048,4096];
+                  let index=Math.max(0,Math.min(7,Number(prefs.bufferIdx)||2));
+                  if(prefs.swLowLat)index=Math.min(index,1);
+                  offsetSamples=sizes[index];
+                }
+                data.startSeconds=Math.max(0,ecRecordStartPosition*4*60/(80*ecTempo)-offsetSamples/sampleRate);
                 window.ecAudioFileImported(data);
+                if(ecRecording&&prefs.swPunch&&ecPlaying){ecRecordActive=false;return;}
+                ecRecording=false;ecRecordActive=false;clearTimeout(ecRecordTimer);document.getElementById('btnRec')?.classList.remove('on-rec');
               };
               window.ecAudioError=function(data){
                 alert('EC Audio 29: '+(data.message||'Error de audio'));
