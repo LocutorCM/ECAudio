@@ -242,6 +242,7 @@ window.ecAudioRecordingLevel=function(level){
    box.querySelector('#ecLoop').onclick=()=>{if(loop){loop=null;clearInterval(loopTimer);document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());send('clearLoop');}else if(!loop){loop={start:0,end:4};drawLoop();}};
    box.querySelector('#ecPlugins').onclick=()=>{const p=document.getElementById('ecVstPanel');p.style.display=p.style.display==='block'?'none':'block';if(p.style.display==='block')send('listAudioUnits');};
   }
+  try{const prefs=JSON.parse(localStorage.getItem('ecAudio29.settings')||'{}');if(prefs.swMetro===true&&!metroOn)toggleMetro();}catch(_){}
   document.querySelectorAll('.ruler').forEach(r=>{
    if(r.dataset.ecLoopBound)return;r.dataset.ecLoopBound='1';
    let x=0,drag=false;
