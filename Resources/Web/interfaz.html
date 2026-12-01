@@ -57,7 +57,7 @@ button{cursor:pointer;border:0}
 <div class="tracks">
 <div class="tracks-toolbar"><div><button class="tool" onclick="openMixer()" title="Abrir Mixer">🎚 Mixer</button> Edición ▾ &nbsp; Funciones ▾ &nbsp; Visualización ▾ &nbsp; ▦ ▦ ⚙️</div><div>Ajuste: <b>Inteligente</b> &nbsp; Arrastre: <b>Sin superpos.</b></div><div>🎧 ⏸ ↕ ⚙️</div></div>
 <div class="ruler"><span>1</span><span>3</span><span>5</span><span>7</span><span>9</span><span>11</span><span>13</span><span>15</span><span>17</span><span>19</span><span>21</span><span>23</span><span>25</span><span>27</span><span>29</span><span>31</span></div>
-<div class="track-head"><div class="th-left"><div class="th-color"></div><div class="th-icon">🎵</div><div><div class="th-name">Audio 1</div><div class="th-sub">Audio • Input 1</div><div style="display:flex;gap:5px;margin-top:5px"><button class="ms">M</button><button class="ms s-on">S</button><button class="ms" style="background:#ff7a00;color:#fff">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div></div><div class="th-knobs"><div class="logic-pan-small"><div class="logic-knob-ring" id="thVol"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#fff"></div></div><div class="logic-knob-labels"><span>-∞</span><span>+6</span></div><div class="logic-pan-val-small" id="thVolVal">0.0 dB</div></div><div class="logic-pan-small"><div class="logic-knob-ring" id="thPan"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-pan-val-small" id="thPanVal">C</div></div></div></div><div class="lane" id="lane"><div class="playhead" id="playhead"></div></div></div>
+<div class="track-head"><div class="th-left"><div class="th-color"></div><div class="th-icon">🎵</div><div><div class="th-name">Audio 1</div><div class="th-sub">Audio • Input 1</div><div style="display:flex;gap:5px;margin-top:5px"><button class="ms">M</button><button class="ms">S</button><button class="ms" style="background:#ff7a00;color:#fff">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div></div><div class="th-knobs"><div class="logic-pan-small"><div class="logic-knob-ring" id="thVol"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#fff"></div></div><div class="logic-knob-labels"><span>-∞</span><span>+6</span></div><div class="logic-pan-val-small" id="thVolVal">0.0 dB</div></div><div class="logic-pan-small"><div class="logic-knob-ring" id="thPan"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-pan-val-small" id="thPanVal">C</div></div></div></div><div class="lane" id="lane"><div class="playhead" id="playhead"></div></div></div>
 <div class="empty-area"><button style="background:linear-gradient(90deg,#00e5ff,#ff2d95);color:#fff;padding:10px 16px;border-radius:8px;font-weight:800" onclick="alert('Nueva pista 🎶')">+ Nueva Pista</button></div>
 <div class="bottom-scroll"><div></div></div>
 </div>
@@ -129,6 +129,21 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
    if(buttons[1]){buttons[1].onclick=()=>{const on=!buttons[1].classList.contains('s-on');document.querySelectorAll('.track-head .th-left .ms:nth-child(2)').forEach((b,i)=>{b.classList.toggle('s-on',on&&trackRows()[i]===row);});trackRows().forEach((r,i)=>{const tid=r.dataset.trackId||String(i+1);const mute=on&&r!==row;const mb=r.querySelector('.th-left .ms');if(mb)mb.classList.toggle('m-on',mute);send('trackMute',{trackID:tid,muted:mute});});};buttons[1].title='Solo (S)';}
    if(buttons[2]){buttons[2].onclick=()=>{trackRows().forEach(r=>r.querySelectorAll('.th-left .ms')[2]?.classList.remove('r-on'));buttons[2].classList.add('r-on');window.ecArmedTrack=id;window.ecSetArmedTrack&&window.ecSetArmedTrack(id);};buttons[2].title='Armar grabación (R)';}
    if(buttons[3]){buttons[3].onclick=()=>{buttons[3].classList.toggle('i-on');send('inputMonitor',{enabled:buttons[3].classList.contains('i-on')});};buttons[3].title='Monitorizar entrada (I)';}
+   const knobs=row.querySelectorAll('.th-knobs .logic-knob-ring');
+   knobs.forEach((knob,index)=>{
+     if(knob.dataset.wired==='1')return;knob.dataset.wired='1';
+     let value=0,drag=false,startY=0,startValue=0;
+     const isGain=index===0, label=knob.parentElement.querySelector('.logic-pan-val-small');
+     knob.addEventListener('mousedown',event=>{drag=true;startY=event.clientY;startValue=value;event.preventDefault();});
+     window.addEventListener('mousemove',event=>{
+       if(!drag)return;value=Math.max(-100,Math.min(100,startValue+(startY-event.clientY)*.8));
+       knob.style.transform='rotate('+(value*1.35)+'deg)';
+       if(isGain){const db=(value/100*6).toFixed(1);if(label)label.textContent=db+' dB';send('trackVolume',{trackID:id,value:Math.pow(10,Number(db)/20)});}
+       else{if(label)label.textContent=value===0?'C':Math.round(Math.abs(value))+(value<0?'L':'R');send('trackPan',{trackID:id,value:value/100});}
+     });
+     window.addEventListener('mouseup',()=>drag=false);
+     knob.addEventListener('dblclick',()=>{value=0;knob.style.transform='rotate(0deg)';if(label)label.textContent=isGain?'0.0 dB':'C';send(isGain?'trackVolume':'trackPan',{trackID:id,value:isGain?1:0});});
+   });
    row.addEventListener('mousedown',e=>{if(!e.target.closest('button')){trackRows().forEach(r=>r.classList.remove('selected-track'));row.classList.add('selected-track');window.ecSelectedTrack=id;document.getElementById('mixerFrame')?.contentWindow.postMessage({source:'ecMain',type:'selectTrack',payload:{trackID:id}},'*');}});
  }
  window.ecAddTrackFromMixer=function(track){
