@@ -213,6 +213,22 @@ window.ecAudioRecordingLevel=function(level){
  const send=(a,p={})=>window.__ecAudioSend&&window.__ecAudioSend(a,p);
  const lane=()=>selectedRegion?.closest('.lane');
  const allRegions=()=>Array.from(document.querySelectorAll('.lane .region'));
+
+ window.ecAudioUnitsLoaded=function(data){
+  let units=[];try{units=JSON.parse(data.json||'[]');}catch(_){}
+  const root=document.getElementById('ecVstList');if(!root)return;root.innerHTML='';
+  const groups={};units.forEach(u=>{(groups[u.manufacturer]??=[]).push(u);});
+  Object.keys(groups).sort().forEach(company=>{
+   const section=document.createElement('details');section.open=true;
+   const title=document.createElement('summary');title.textContent='Fabricante '+company+' ('+groups[company].length+')';section.appendChild(title);
+   groups[company].forEach(unit=>{
+    const b=document.createElement('button');b.textContent=unit.name;b.style.display='block';b.style.width='100%';b.onclick=()=>send('loadAudioUnit',{manufacturer:parseInt(unit.manufacturer,16),subtype:Number(unit.subtype),trackID:window.ecSelectedTrack||'1'});section.appendChild(b);
+   });root.appendChild(section);
+  });
+  if(!units.length)root.textContent='No se encontraron Audio Units de efecto instalados.';
+ };
+ window.ecAudioPluginLoaded=function(data){const s=document.createElement('div');s.textContent='Plugin cargado: '+data.name;s.style.color='#39ff88';document.getElementById('ecVstList')?.prepend(s);};
+
  function ensureRegionTools(){
   const transport=document.querySelector('.lcd');
   if(transport&&!document.getElementById('ecTransportExtras')){
@@ -222,7 +238,7 @@ window.ecAudioRecordingLevel=function(level){
    box.querySelector('#ecBpm').onchange=e=>{bpm=Math.max(40,Math.min(300,Number(e.target.value)||120));const v=document.getElementById('tempoValue');if(v)v.textContent=bpm;if(metroOn){metroOn=false;toggleMetro();}if(loop)drawLoop();};
    box.querySelector('#ecTimeSig').onclick=()=>{beats=beats===4?3:beats===3?6:4;box.querySelector('#ecTimeSig').textContent=beats+'/4';};
    box.querySelector('#ecLoop').onclick=()=>{if(loop){loop=null;clearInterval(loopTimer);document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());send('clearLoop');}else if(!loop){loop={start:0,end:4};drawLoop();}};
-   box.querySelector('#ecPlugins').onclick=()=>{const p=document.getElementById('ecVstPanel');p.style.display=p.style.display==='block'?'none':'block';};
+   box.querySelector('#ecPlugins').onclick=()=>{const p=document.getElementById('ecVstPanel');p.style.display=p.style.display==='block'?'none':'block';if(p.style.display==='block')send('listAudioUnits');};
   }
   document.querySelectorAll('.ruler').forEach(r=>{
    if(r.dataset.ecLoopBound)return;r.dataset.ecLoopBound='1';
@@ -264,6 +280,19 @@ window.ecAudioRecordingLevel=function(level){
  window.ecAudioFileImported=function(data){oldImport&&oldImport(data);setTimeout(()=>{const row=document.querySelector('.track-head[data-track-id="'+(data.trackID||'1')+'"]')||document.querySelector('.track-head');const l=row?.querySelector('.lane');if(l&&!l.querySelector('.region')){const r=document.createElement('div');r.className='region';r.style.left='80px';r.style.width='320px';r.innerHTML='<small>'+String(data.name||'Audio importado').replace(/[<>]/g,'')+'</small><div class="wave"></div>';l.appendChild(r);}},80);};
  const recFinished=window.ecAudioRecordingFinished;
  window.ecAudioRecordingFinished=function(data){recFinished&&recFinished(data);setTimeout(()=>{const l=document.querySelector('.track-head[data-track-id="'+(data.trackID||'1')+'"] .lane');if(l){let r=l.querySelector('.live-recording-region');if(r){r.classList.remove('live-recording-region');r.classList.add('region');const sm=r.querySelector('small');if(sm)sm.textContent=data.name||'Grabación';}}},40);};
+
+ let automationMode=false;
+ const toolbar=document.querySelector('.tracks-toolbar > div');
+ if(toolbar){const b=document.createElement('button');b.className='tool';b.style.width='auto';b.style.padding='0 8px';b.textContent='Automatización';b.onclick=()=>{automationMode=!automationMode;b.style.background=automationMode?'#00e5ff':'#fff';};toolbar.appendChild(b);}
+ document.addEventListener('click',e=>{
+  if(!automationMode||!e.target.classList.contains('lane'))return;
+  const l=e.target,row=l.closest('.track-head'),id=row?.dataset.trackId||'1',x=e.offsetX,db=Math.max(-60,Math.min(6,6-(e.offsetY/l.clientHeight)*66)),gain=Math.pow(10,db/20);
+  const point=document.createElement('span');point.style.cssText='position:absolute;left:'+x+'px;top:'+e.offsetY+'px;width:9px;height:9px;border-radius:50%;background:#ffdf00;border:1px solid #fff;z-index:30';point.title=db.toFixed(1)+' dB';l.appendChild(point);
+  const line=document.createElement('div');line.style.cssText='position:absolute;left:0;right:0;top:'+e.offsetY+'px;border-top:1px dashed #ffdf00;opacity:.7;pointer-events:none';l.appendChild(line);
+  point.dataset.gain=String(gain);point.dataset.track=id;
+ });
+ window.ecApplyAutomationAt=function(x){document.querySelectorAll('.lane').forEach(l=>{const pts=Array.from(l.querySelectorAll('span[data-gain]')).filter(p=>parseFloat(p.style.left)<=x).sort((a,b)=>parseFloat(b.style.left)-parseFloat(a.style.left));if(pts[0])send('trackVolume',{trackID:pts[0].dataset.track,value:Number(pts[0].dataset.gain)});});};
+
  ensureRegionTools();
 })();
 </script>
