@@ -185,6 +185,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const color=firstTrack.querySelector('.th-color');if(color&&firstSetup.color)color.style.background=firstSetup.color;
                 const icon=firstTrack.querySelector('.th-icon');if(icon&&firstSetup.icon)icon.textContent=firstSetup.icon;
               }
+              const firstState=project.mixerState?.tracks?.['1']||{},savedSolo=project.mixerState?.solo||null;
+              if(firstTrack){
+                const controls=firstTrack.querySelectorAll('.th-left .ms');
+                controls[0]?.classList.toggle('m-on',!!firstState.muted||(!!savedSolo&&savedSolo!=='1'));
+                controls[1]?.classList.toggle('s-on',savedSolo==='1');
+                controls[3]?.classList.toggle('i-on',!!firstState.monitor);
+                const knobs=firstTrack.querySelectorAll('.th-knobs .logic-knob-ring');
+                const gainValue=Math.max(-100,Math.min(100,20*Math.log10(Math.max(.001,Number(firstState.volume??1)))/6*100));
+                const panValue=Math.max(-100,Math.min(100,Number(firstState.pan??0)*100));
+                if(knobs[0])knobs[0].style.transform='rotate('+(gainValue*1.35)+'deg)';
+                if(knobs[1])knobs[1].style.transform='rotate('+(panValue*1.35)+'deg)';
+                const labels=firstTrack.querySelectorAll('.logic-pan-val-small');
+                if(labels[0])labels[0].textContent=(gainValue/100*6).toFixed(1)+' dB';
+                if(labels[1])labels[1].textContent=panValue===0?'C':Math.round(Math.abs(panValue))+(panValue<0?'L':'R');
+              }
+              ecArmedTrack=String(project.recordArmedTrack||'1');
+              window.ecSetArmedTrack(ecArmedTrack);
+              if(ecArmedTrack==='1')firstTrack?.querySelector('.th-left .ms:nth-child(3)')?.classList.add('r-on');
+              const mainMute=document.getElementById('m1');mainMute?.classList.toggle('m-on',!!firstState.muted||(!!savedSolo&&savedSolo!=='1'));
+              const mainSolo=document.getElementById('s1');mainSolo?.classList.toggle('s-on',savedSolo==='1');
+              const secondState=project.mixerState?.tracks?.['2']||{};
+              document.getElementById('m2')?.classList.toggle('m-on',!!secondState.muted||(!!savedSolo&&savedSolo!=='2'));
               const initialCount=Math.max(1,Math.min(64,Number(project.trackCount||setup.count||1)));
               ecSend('createTracks',{count:initialCount,tracks:projectTracks,trackSetup:setup});
               if(typeof window.ecAddTrackFromMixer==='function'){
