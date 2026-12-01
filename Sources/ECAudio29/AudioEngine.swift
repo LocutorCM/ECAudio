@@ -25,7 +25,6 @@ final class ECAudioEngine {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        track.player.scheduleFile(file, at: nil)
         tracks[trackID] = Track(player: track.player, mixer: track.mixer, file: file, sourceURL: url)
         try startEngineIfNeeded()
     }
@@ -33,12 +32,10 @@ final class ECAudioEngine {
     func play() throws {
         try startEngineIfNeeded()
         for track in tracks.values {
-            if !track.player.isPlaying {
-                if track.player.lastRenderTime == nil, let file = track.file {
-                    track.player.scheduleFile(file, at: nil)
-                }
-                track.player.play()
-            }
+            guard let file = track.file else { continue }
+            track.player.stop()
+            track.player.scheduleFile(file, at: nil)
+            track.player.play()
         }
     }
 
