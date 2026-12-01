@@ -438,7 +438,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const region=row?.querySelector('.lane .region[data-region-id="'+data.regionID+'"]');
                 if(!region)return;
                 const offset=Math.max(0,Number(data.offsetSeconds)||0),offsetPx=offset*ecTempo/3;
-                const originalWidth=parseFloat(region.style.width)||Math.max(24,Number(region.dataset.durationSeconds)*ecTempo/3);
+                const originalDuration=Number(region.dataset.durationSeconds)||0;
+                const originalWidth=parseFloat(region.style.width)||Math.max(24,originalDuration*ecTempo/3);
                 const right=region.cloneNode(true);
                 region.dataset.regionId=String(data.leftID);
                 region.dataset.durationSeconds=String(offset);
@@ -446,7 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 right.dataset.regionId=String(data.rightID);
                 right.dataset.startSeconds=String((Number(region.dataset.startSeconds)||0)+offset);
                 right.dataset.sourceStartSeconds=String((Number(region.dataset.sourceStartSeconds)||0)+offset);
-                right.dataset.durationSeconds=String(Math.max(0,Number(region.dataset.durationSeconds)||0));
+                right.dataset.durationSeconds=String(Math.max(0,originalDuration-offset));
                 right.style.left=(parseFloat(region.style.left)||0)+offsetPx+'px';
                 right.style.width=Math.max(12,originalWidth-offsetPx)+'px';
                 region.after(right);
@@ -730,8 +731,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
         for (trackID, path) in legacyFiles where regions[trackID] == nil || regions[trackID]?.isEmpty == true {
             guard FileManager.default.fileExists(atPath: path) else { continue }
-            do { try audioEngine.importAudio(url: URL(fileURLWithPath: path), trackID: trackID, startSeconds: legacyOffsets[trackID] ?? 0) }
-            catch { NSLog("Could not restore audio %@: %@", path, error.localizedDescription) }
+            do {
+                let url = URL(fileURLWithPath: path)
+                let start = legacyOffsets[trackID] ?? 0
+                let regionID = try audioEngine.importAudio(url: url, trackID: trackID, startSeconds: start)
+                let file = try AVAudioFile(forReading: url)
+                let duration = Double(file.length) / file.processingFormat.sampleRate
+                let region: [String: Any] = ["id": regionID, "name": url.lastPathComponent, "duration": duration, "startSeconds": start, "sourceStartSeconds": 0, "path": path]
+                var migrated = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+                var migratedRegions = migrated["audioRegions"] as? [String: [[String: Any]]] ?? [:]
+                migratedRegions[trackID] = [region]
+                migrated["audioRegions"] = migratedRegions
+                var metadata = migrated["audioMeta"] as? [String: [String: Any]] ?? [:]
+                metadata[trackID] = region
+                migrated["audioMeta"] = metadata
+                UserDefaults.standard.set(migrated, forKey: "ECAudio29.Project")
+            } catch { NSLog("Could not restore audio %@: %@", path, error.localizedDescription) }
         }
     }
 
