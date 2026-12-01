@@ -513,7 +513,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         case "settings":
             pageSpecific = """
               window.closeSettings = function() { window.__ecAudioSend('showInterface'); };
-              window.ecAudioError = function(data) { alert('EC Audio 29: '+(data.message||'No se pudo aplicar el ajuste.')); };
+              window.ecAudioError = function(data) {
+                const status=document.getElementById('saveMsg');
+                if(status){status.textContent='● No se pudo aplicar: '+(data.message||'Error de audio');status.style.color='#ff5b72';}
+                alert('EC Audio 29: '+(data.message||'No se pudo aplicar el ajuste.'));
+              };
+              window.ecAudioSettingsApplied = function() {
+                const status=document.getElementById('saveMsg');
+                if(status){status.textContent='✓ Preferencias aplicadas y guardadas';status.style.color='#39ff88';}
+              };
               window.ecAudioOutputLevel = function(data) {
                 const left=Math.max(0,Math.min(1,Number(data.left)||0))*100;
                 const right=Math.max(0,Math.min(1,Number(data.right)||0))*100;
@@ -639,6 +647,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 try audioEngine.applySettings(preferences)
                 if let enabled = preferences["monitor"] as? Bool { try audioEngine.setInputMonitoring(enabled) }
                 UserDefaults.standard.set(preferences, forKey: "ECAudio29.Settings")
+                sendToWeb("window.ecAudioSettingsApplied", values: [:])
             case "metronomeSetting":
                 var preferences = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
                 preferences["swMetro"] = payload["enabled"] as? Bool ?? false
