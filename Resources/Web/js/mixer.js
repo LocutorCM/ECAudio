@@ -129,6 +129,7 @@ function stop(){playing=false;clearInterval(timer);sendAudio('stop');document.ge
 function toStart(){stop();}
 function back(){pos=Math.max(0,pos-80);}
 function importTrackAudio(trackID){sendAudio('importAudio',{trackID:String(trackID)});}
+function toggleLoop(){try{window.parent.toggleLoop?.();}catch(_){}}
 function cycleTrackGroup(trackID,button){
   const groups=['Grupo 1','Grupo 2','Stereo Out'];
   const current=button.dataset.group||'Stereo Out';
