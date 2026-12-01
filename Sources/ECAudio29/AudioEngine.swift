@@ -190,6 +190,76 @@ final class ECAudioEngine {
         for track in tracks.values { track.player.stop() }
     }
 
+    func bounce(to url: URL, completion: @escaping (Result<Void, Error>) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            do {
+                guard !self.isRecording else {
+                    throw NSError(domain: "ECAudio", code: 31, userInfo: [NSLocalizedDescriptionKey: "Detén la grabación antes de exportar."])
+                }
+                let audioTracks = self.tracks.values.filter { $0.file != nil }
+                guard !audioTracks.isEmpty else {
+                    throw NSError(domain: "ECAudio", code: 32, userInfo: [NSLocalizedDescriptionKey: "No hay audio importado para exportar."])
+                }
+                let wasRunning = self.engine.isRunning
+                self.stopPlayback()
+                self.engine.stop()
+                let format = self.engine.mainMixerNode.outputFormat(forBus: 0)
+                guard format.sampleRate > 0, format.channelCount > 0 else {
+                    throw NSError(domain: "ECAudio", code: 33, userInfo: [NSLocalizedDescriptionKey: "No se pudo obtener el formato de salida."])
+                }
+                let duration = audioTracks.compactMap { track -> Double? in
+                    guard let file = track.file else { return nil }
+                    return Double(file.length) / file.processingFormat.sampleRate
+                }.max() ?? 0
+                guard duration > 0 else {
+                    throw NSError(domain: "ECAudio", code: 34, userInfo: [NSLocalizedDescriptionKey: "Los archivos no contienen audio válido."])
+                }
+                try self.engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
+                for track in audioTracks {
+                    guard let file = track.file else { continue }
+                    track.player.stop()
+                    track.player.scheduleFile(file, at: nil)
+                    track.player.play()
+                }
+                try self.engine.start()
+                let output = try AVAudioFile(forWriting: url, settings: format.settings)
+                guard let buffer = AVAudioPCMBuffer(pcmFormat: self.engine.manualRenderingFormat, frameCapacity: self.engine.manualRenderingMaximumFrameCount) else {
+                    throw NSError(domain: "ECAudio", code: 35, userInfo: [NSLocalizedDescriptionKey: "No se pudo crear el búfer de exportación."])
+                }
+                let totalFrames = AVAudioFramePosition(duration * format.sampleRate)
+                while self.engine.manualRenderingSampleTime < totalFrames {
+                    let remaining = totalFrames - self.engine.manualRenderingSampleTime
+                    let frames = AVAudioFrameCount(min(Int64(self.engine.manualRenderingMaximumFrameCount), Int64(remaining)))
+                    let status = try self.engine.renderOffline(frames, to: buffer)
+                    switch status {
+                    case .success:
+                        if buffer.frameLength > 0 { try output.write(from: buffer) }
+                    case .insufficientDataFromInputNode:
+                        throw NSError(domain: "ECAudio", code: 36, userInfo: [NSLocalizedDescriptionKey: "Faltan datos de audio para completar la exportación."])
+                    case .cannotDoInCurrentContext:
+                        Thread.sleep(forTimeInterval: 0.001)
+                    case .error:
+                        throw NSError(domain: "ECAudio", code: 37, userInfo: [NSLocalizedDescriptionKey: "El motor no pudo completar la exportación."])
+                    @unknown default:
+                        throw NSError(domain: "ECAudio", code: 38, userInfo: [NSLocalizedDescriptionKey: "Estado de exportación desconocido."])
+                    }
+                }
+                self.engine.stop()
+                for track in audioTracks { track.player.stop() }
+                self.engine.disableManualRenderingMode()
+                if wasRunning { try self.engine.start() }
+                DispatchQueue.main.async { completion(.success(())) }
+            } catch {
+                self.engine.stop()
+                for track in self.tracks.values { track.player.stop() }
+                if self.engine.manualRenderingMode != .realtime { self.engine.disableManualRenderingMode() }
+                try? self.startEngineIfNeeded()
+                DispatchQueue.main.async { completion(.failure(error)) }
+            }
+        }
+    }
+
     func availableAudioUnits() -> [[String: String]] {
         var result: [[String: String]] = []
         var description = AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: 0, componentManufacturer: 0, componentFlags: 0, componentFlagsMask: 0)
