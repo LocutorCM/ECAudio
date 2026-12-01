@@ -99,14 +99,6 @@ final class ECAudioEngine {
     }
 
     func applySettings(_ settings: [String: Any]) throws {
-        appliedSettings.merge(settings) { _, new in new }
-        recordingContainer = settings["recordFormat"] as? String ?? recordingContainer
-        recordingBitDepth = settings["bitDepth"] as? String ?? recordingBitDepth
-        recordingChannels = settings["recordChannels"] as? String ?? recordingChannels
-        configuredSampleRate = settings["sampleRate"] as? Double ?? configuredSampleRate
-        setLowLatencyMode(settings["swLowLat"] as? Bool ?? false)
-        setHighPrecisionMode(settings["swPrecision"] as? Bool ?? false)
-        latencyCompensationEnabled = settings["swLatency"] as? Bool ?? true
         let wasRunning = engine.isRunning
         if wasRunning { engine.stop() }
         func assignDevice(_ uid: String?, to node: AVAudioIONode) throws {
@@ -159,6 +151,14 @@ final class ECAudioEngine {
             if wasRunning { try? engine.start() }
             throw error
         }
+        appliedSettings.merge(settings) { _, new in new }
+        recordingContainer = settings["recordFormat"] as? String ?? recordingContainer
+        recordingBitDepth = settings["bitDepth"] as? String ?? recordingBitDepth
+        recordingChannels = settings["recordChannels"] as? String ?? recordingChannels
+        configuredSampleRate = settings["sampleRate"] as? Double ?? configuredSampleRate
+        setLowLatencyMode(settings["swLowLat"] as? Bool ?? false)
+        setHighPrecisionMode(settings["swPrecision"] as? Bool ?? false)
+        latencyCompensationEnabled = settings["swLatency"] as? Bool ?? true
     }
 
     init() {
