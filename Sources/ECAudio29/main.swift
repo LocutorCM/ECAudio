@@ -53,8 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.center()
         window.contentView = webView
 
+        // Mantener visibles los controles estándar de macOS: cerrar, minimizar y ampliar.
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            window.standardWindowButton(button)?.isHidden = true
+            window.standardWindowButton(button)?.isHidden = false
         }
 
         window.makeKeyAndOrderFront(nil)
@@ -358,8 +359,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "showInterface": showScreen("interface")
             case "showSettings": showScreen("settings")
             case "toggleMixer":
-                if currentScreen == "interface" { showScreen("mixer") }
-                else if currentScreen == "mixer" { showScreen("interface") }
+                if currentScreen == "interface" {
+                    webView.evaluateJavaScript("window.toggleMixerPanel && window.toggleMixerPanel()", completionHandler: nil)
+                } else if currentScreen == "mixer" {
+                    showScreen("interface")
+                }
             case "importAudio": chooseAudioFile(trackID: payload["trackID"] as? String ?? "1")
             case "play": try audioEngine.play()
             case "stop": audioEngine.stopPlayback()
