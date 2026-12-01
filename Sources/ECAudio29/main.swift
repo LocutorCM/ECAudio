@@ -574,7 +574,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
-    private func chooseAudioFile(trackID: String) {
+    private func chooseAudioFile(trackID: String, startSeconds: Double = 0) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.audio]
         panel.allowsMultipleSelection = false
@@ -582,7 +582,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         panel.begin { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
             do {
-                try self.audioEngine.importAudio(url: url, trackID: trackID)
+                try self.audioEngine.importAudio(url: url, trackID: trackID, startSeconds: startSeconds)
                 let importedFile = try AVAudioFile(forReading: url)
                 let duration = Double(importedFile.length) / importedFile.processingFormat.sampleRate
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
@@ -590,7 +590,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 files[trackID] = url.path
                 project["audioFiles"] = files
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
-                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID, "duration": String(duration)])
+                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds)])
             } catch {
                 self.sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
             }
@@ -650,7 +650,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 } else if currentScreen == "mixer" {
                     showScreen("interface")
                 }
-            case "importAudio": chooseAudioFile(trackID: payload["trackID"] as? String ?? "1")
+            case "importAudio": chooseAudioFile(trackID: payload["trackID"] as? String ?? "1", startSeconds: payload["startSeconds"] as? Double ?? 0)
             case "play": try audioEngine.play(fromSeconds: payload["startSeconds"] as? Double ?? 0)
             case "seek":
                 let seconds = max(0, payload["seconds"] as? Double ?? 0)
@@ -658,7 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 if payload["playing"] as? Bool == true { try audioEngine.play(fromSeconds: seconds) }
             case "stop": audioEngine.stopPlayback()
             case "inputMonitor": try audioEngine.setInputMonitoring(payload["enabled"] as? Bool ?? false)
-            case "startRecording": try audioEngine.startRecording(trackID: payload["trackID"] as? String ?? "1")
+            case "startRecording": try audioEngine.startRecording(trackID: payload["trackID"] as? String ?? "1", startSeconds: payload["startSeconds"] as? Double ?? 0)
             case "stopRecording": audioEngine.stopRecording()
             case "listAudioUnits":
                 let units = audioEngine.availableAudioUnits()
