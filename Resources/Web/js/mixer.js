@@ -33,9 +33,9 @@ function renderMixer(){
       <div class="ch-icon" style="border-color:${t.color}">${t.icon}</div>
       <div><div class="ch-name">${t.name}</div><div class="ch-sub">Audio • ${t.input}</div></div>
       <div class="slot">Ajuste</div>
-      <div class="slot">${t.fx}</div>
+      <button class="slot" type="button" onclick="toggleTrackEQ('${t.id}',this)" title="Activar o desactivar ecualizador">${t.fx}</button>
       <div class="slot cyan">◎ ${t.input}</div>
-      <div class="slot dark">Audio FX</div>
+      <button class="slot dark" type="button" onclick="toggleTrackCompressor('${t.id}',this)" title="Activar o desactivar compresor">Compresor</button>
       <div class="slot orange">${t.send}</div>
       <div class="slot">Sal estéreo</div>
       <div class="slot dark">Grupo</div>
@@ -44,7 +44,7 @@ function renderMixer(){
       <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
       <div class="logic-knob-val" id="panVal-${t.id}">C</div>
       <div class="fader-wrap"><div class="fader-track" id="fTrack-${t.id}"><div class="fader-cap" id="fCap-${t.id}"></div></div><div class="vu"><div class="vu-fill" id="vu-${t.id}"></div></div></div>
-      <div class="ms-row"><button class="ms" id="m-${t.id}" onclick="toggleMS('m-${t.id}')">M</button><button class="ms ${t.id==='1'?'s-on':''}" id="s-${t.id}" onclick="toggleMS('s-${t.id}')">S</button><button class="ms" id="r-${t.id}" onclick="toggleR('r-${t.id}')">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div>
+      <div class="ms-row"><button class="ms" type="button" onclick="importTrackAudio('${t.id}')" title="Importar audio a esta pista">＋</button><button class="ms" id="m-${t.id}" onclick="toggleMS('m-${t.id}')">M</button><button class="ms ${t.id==='1'?'s-on':''}" id="s-${t.id}" onclick="toggleMS('s-${t.id}')">S</button><button class="ms" id="r-${t.id}" onclick="toggleR('r-${t.id}')">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div>
       <div class="ch-bottom">${t.name}</div>
     </div>`;
   });
@@ -125,8 +125,11 @@ function togglePlay(){playing=!playing;document.getElementById('btnPlay')?.class
 function stop(){playing=false;clearInterval(timer);sendAudio('stop');document.getElementById('btnPlay')?.classList.remove('active-play');pos=0;const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';}
 function toStart(){stop();}
 function back(){pos=Math.max(0,pos-80);}
+function importTrackAudio(trackID){sendAudio('importAudio',{trackID:String(trackID)});}
+function toggleTrackEQ(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackEQ',{trackID:String(trackID),enabled});}
+function toggleTrackCompressor(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackCompressor',{trackID:String(trackID),enabled});}
 function toggleRec(){rec=!rec;document.getElementById('btnRec')?.classList.toggle('active-rec',rec);sendAudio(rec?'startRecording':'stopRecording',{trackID:armedTrackID});}
-function toggleR(id){const el=document.getElementById(id);if(!el)return;el.classList.toggle('r-on');if(el.classList.contains('r-on'))armedTrackID=id.slice(2);}
+function toggleR(id){const el=document.getElementById(id);if(!el)return;document.querySelectorAll('[id^="r-"]').forEach(b=>b.classList.remove('r-on'));el.classList.add('r-on');armedTrackID=id.slice(2);document.getElementById('status').textContent='Grabación armada: Audio '+armedTrackID;}
 function persistMixerTracks(){
   try {
     const project=(window.__ecAudioProject || JSON.parse(localStorage.getItem('ecAudio29.project')||'{}'));
