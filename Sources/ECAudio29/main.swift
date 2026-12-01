@@ -225,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               document.getElementById('m2')?.classList.toggle('m-on',!!masterState.muted);
               const initialCount=Math.max(1,Math.min(64,Number(project.trackCount||setup.count||1)));
               ecSend('createTracks',{count:initialCount,tracks:projectTracks,trackSetup:setup});
+              ecSend('applyMixerState',{state:project.mixerState||{tracks:{},aux:{},master:{}}});
               const mixerFrame=document.getElementById('mixerFrame');
               const syncMixerProject=()=>{
                 try{mixerFrame?.contentWindow?.postMessage({source:'ecMain',type:'syncProject',payload:{project:window.__ecAudioProject||project,focusBus}},'*');}catch(_){}
