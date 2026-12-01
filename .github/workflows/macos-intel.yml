@@ -1,0 +1,44 @@
+name: Build EC Audio 29 — macOS Intel
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Package.swift'
+      - 'Sources/**'
+      - 'Resources/**'
+      - 'packaging/**'
+      - 'scripts/**'
+      - '.github/workflows/macos-intel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos-intel:
+    name: Compile and package for Intel
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Show build environment
+        run: |
+          sw_vers
+          uname -m
+          swift --version
+
+      - name: Validate project
+        run: bash scripts/validate.sh
+
+      - name: Build app and DMG
+        run: bash packaging/build-dmg.sh
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: EC-Audio-29-macOS-Intel
+          path: build/EC-Audio-29-macOS-Intel.dmg
+          if-no-files-found: error
+          retention-days: 14
