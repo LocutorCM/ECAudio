@@ -465,6 +465,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   ecSend('saveProject',{project});
                 }
               };
+              window.ecAudioRegionUpdated=function(data){
+                const trackID=String(data.trackID),regionID=String(data.regionID);
+                const region=document.querySelector('.track-head[data-track-id="'+trackID+'"] .lane .region[data-region-id="'+regionID+'"]');
+                if(!region)return;
+                const startSeconds=Math.max(0,Number(data.startSeconds)||0),durationSeconds=Math.max(0,Number(data.durationSeconds)||0);
+                region.dataset.startSeconds=String(startSeconds);region.dataset.durationSeconds=String(durationSeconds);
+                region.style.left=(startSeconds*ecTempo/3)+'px';region.style.width=Math.max(12,durationSeconds*ecTempo/3)+'px';
+                const items=window.__ecAudioProject?.audioRegions?.[trackID]||[],item=items.find(value=>String(value.id)===regionID);
+                if(item){item.startSeconds=startSeconds;item.duration=durationSeconds;try{localStorage.setItem('ecAudio29.project',JSON.stringify(window.__ecAudioProject));}catch(_){}}
+              };
               const savedRegions=project.audioRegions||{};
               Object.entries(savedRegions).forEach(([trackID,items])=>(items||[]).forEach(item=>window.ecAudioFileImported({...item,trackID})));
               if(!Object.keys(savedRegions).length){
