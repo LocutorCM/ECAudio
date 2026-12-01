@@ -313,7 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             """
         case "settings":
             pageSpecific = """
-              window.saveSettings = function() { window.__ecAudioSend('showInterface'); };
+              window.closeSettings = function() { window.__ecAudioSend('showInterface'); };
             """
         default: pageSpecific = ""
         }
@@ -368,6 +368,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         do {
             switch action {
             case "saveProject": break
+            case "applySettings":
+                var preferences = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
+                for (key, value) in payload { preferences[key] = value }
+                UserDefaults.standard.set(preferences, forKey: "ECAudio29.Settings")
+            case "metronomeSetting": break
             case "showProject": showScreen("project")
             case "showTrackType": showScreen("trackType")
             case "showInterface": showScreen("interface")
