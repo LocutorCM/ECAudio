@@ -15,7 +15,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var webView: WKWebView!
     private var currentScreen = "logo"
     private let audioEngine = ECAudioEngine()
-    private var pluginEditorWindows: [String: NSWindow] = [:]
     private var webDirectory: URL {
         Bundle.main.resourceURL!.appendingPathComponent("Web", isDirectory: true)
     }
@@ -1029,30 +1028,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 }
             case "getPluginChain":
                 sendPluginChain(trackID: payload["trackID"] as? String ?? "1")
-            case "openPluginEditor":
-                let trackID = payload["trackID"] as? String ?? "1"
-                let index = payload["index"] as? Int ?? 0
-                audioEngine.requestPluginViewController(trackID: trackID, index: index) { [weak self] controller in
-                    DispatchQueue.main.async {
-                        guard let self, let controller else {
-                            self?.sendToWeb("window.ecAudioError", values: ["message": "Este Audio Unit no proporciona una interfaz gráfica propia. Puedes ajustar sus parámetros disponibles desde el panel de EC Audio."])
-                            return
-                        }
-                        let key = trackID + ":" + String(index)
-                        if let existing = self.pluginEditorWindows[key] {
-                            existing.makeKeyAndOrderFront(nil)
-                            return
-                        }
-                        let window = NSWindow(contentViewController: controller)
-                        window.title = "Audio Unit · Pista " + trackID
-                        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-                        window.setContentSize(NSSize(width: 620, height: 460))
-                        window.center()
-                        window.isReleasedWhenClosed = false
-                        window.makeKeyAndOrderFront(nil)
-                        self.pluginEditorWindows[key] = window
-                    }
-                }
             case "getPluginParameters":
                 let trackID = payload["trackID"] as? String ?? "1"
                 let index = payload["index"] as? Int ?? 0
