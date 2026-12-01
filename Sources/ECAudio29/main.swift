@@ -715,6 +715,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
                 var files = project["audioFiles"] as? [String: String] ?? [:]; files.removeValue(forKey: trackID); project["audioFiles"] = files
                 var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets.removeValue(forKey: trackID); project["audioOffsets"] = offsets
+                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
+                metadata.removeValue(forKey: trackID)
+                project["audioMeta"] = metadata
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
             case "play": try audioEngine.play(fromSeconds: payload["startSeconds"] as? Double ?? 0)
             case "seek":
