@@ -26,6 +26,9 @@ final class ECAudioEngine {
     private var masterVolume: Float = 0.85
     private var masterMuted = false
     private var inputMonitoringEnabled = false
+    private var loopEnabled = false
+    private var loopStartSeconds: Double = 0
+    private var loopEndSeconds: Double = 0
     var onRecordingFinished: ((String, String, String) -> Void)?
     var onRecordingLevel: ((Float) -> Void)?
 
@@ -41,17 +44,39 @@ final class ECAudioEngine {
         try startEngineIfNeeded()
     }
 
+    func setLoop(startSeconds: Double, endSeconds: Double) {
+        loopStartSeconds = max(0, startSeconds)
+        loopEndSeconds = max(loopStartSeconds + 0.05, endSeconds)
+        loopEnabled = true
+    }
+
+    func clearLoop() { loopEnabled = false }
+
     func play() throws {
         try startEngineIfNeeded()
-        for track in tracks.values {
+        for (id, track) in tracks {
             guard let file = track.file else { continue }
             track.player.stop()
-            track.player.scheduleFile(file, at: nil)
+            if loopEnabled { scheduleLoopSegment(for: track.player, file: file, trackID: id) }
+            else { track.player.scheduleFile(file, at: nil) }
             track.player.play()
         }
     }
 
+    private func scheduleLoopSegment(for player: AVAudioPlayerNode, file: AVAudioFile, trackID: String) {
+        guard loopEnabled else { return }
+        let rate = file.processingFormat.sampleRate
+        let start = AVAudioFramePosition(loopStartSeconds * rate)
+        let end = min(file.length, AVAudioFramePosition(loopEndSeconds * rate))
+        guard end > start else { player.scheduleFile(file, at: nil); return }
+        player.scheduleSegment(file, startingFrame: start, frameCount: AVAudioFrameCount(end - start), at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak player] _ in
+            guard let self, let player, self.loopEnabled else { return }
+            self.scheduleLoopSegment(for: player, file: file, trackID: trackID)
+        }
+    }
+
     func stopPlayback() {
+        loopEnabled = false
         for track in tracks.values { track.player.stop() }
     }
 
