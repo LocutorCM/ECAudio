@@ -369,7 +369,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const lane=row?.querySelector('.lane');if(!lane)return;
                 const duration=Math.max(.05,Number(data.duration)||4);
                 const startSeconds=Number.isFinite(Number(data.startSeconds))?Number(data.startSeconds):ecPosition*4*60/(80*ecTempo);
+                lane.querySelectorAll('.region').forEach(existing=>existing.remove());
                 const region=document.createElement('div');region.className='region';
+                region.dataset.sourcePath=data.path||'';
+                region.dataset.durationSeconds=String(duration);
+                region.dataset.startSeconds=String(startSeconds);
+                region.dataset.sourceStartSeconds='0';
                 region.style.left=Math.max(0,startSeconds*ecTempo/3)+'px';
                 region.style.width=Math.max(24,duration*ecTempo/3)+'px';
                 const caption=document.createElement('small');caption.textContent=data.name||'Audio importado';region.appendChild(caption);lane.appendChild(region);
