@@ -415,6 +415,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 region.dataset.durationSeconds=String(duration);
                 region.dataset.startSeconds=String(startSeconds);
                 region.dataset.sourceStartSeconds=String(sourceStartSeconds);
+                region.dataset.pitch=String(Number(data.pitch)||0);
                 region.style.left=Math.max(0,startSeconds*ecTempo/3)+'px';
                 region.style.width=Math.max(24,duration*ecTempo/3)+'px';
                 const caption=document.createElement('small');caption.textContent=data.name||'Audio importado';region.appendChild(caption);lane.appendChild(region);
@@ -423,7 +424,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 current.audioFiles=current.audioFiles||{};if(data.path)current.audioFiles[id]=data.path;
                 current.audioOffsets=current.audioOffsets||{};current.audioOffsets[id]=startSeconds;
                 current.audioMeta=current.audioMeta||{};
-                const meta={id:regionID,name:data.name||'Audio importado',duration,startSeconds,sourceStartSeconds,path:data.path||''};
+                const meta={id:regionID,name:data.name||'Audio importado',duration,startSeconds,sourceStartSeconds,path:data.path||'',pitch:Number(data.pitch)||0};
                 current.audioMeta[id]=meta;
                 current.audioRegions=current.audioRegions||{};
                 current.audioRegions[id]=current.audioRegions[id]||[];
