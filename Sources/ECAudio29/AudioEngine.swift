@@ -24,6 +24,12 @@ final class ECAudioEngine {
 
     private let engine = AVAudioEngine()
     private let auxMixer = AVAudioMixerNode()
+    private let auxReverb = AVAudioUnitReverb()
+    private let masterEQ = AVAudioUnitEQ(numberOfBands: 3)
+    private let masterLimiter: AVAudioUnitEffect = {
+        let description = AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
+        return AVAudioUnitEffect(audioComponentDescription: description)
+    }()
     private var tracks: [String: Track] = [:]
     private var groupMixers: [String: AVAudioMixerNode] = [:]
     private var recordingFile: AVAudioFile?
@@ -109,7 +115,19 @@ final class ECAudioEngine {
 
     init() {
         engine.attach(auxMixer)
-        engine.connect(auxMixer, to: engine.mainMixerNode, format: nil)
+        engine.attach(auxReverb)
+        engine.attach(masterEQ)
+        engine.attach(masterLimiter)
+        auxReverb.loadFactoryPreset(.mediumHall)
+        auxReverb.wetDryMix = 0
+        masterEQ.bypass = true
+        masterLimiter.bypass = true
+        engine.connect(auxMixer, to: auxReverb, format: nil)
+        engine.connect(auxReverb, to: engine.mainMixerNode, format: nil)
+        engine.disconnectNodeOutput(engine.mainMixerNode)
+        engine.connect(engine.mainMixerNode, to: masterEQ, format: nil)
+        engine.connect(masterEQ, to: masterLimiter, format: nil)
+        engine.connect(masterLimiter, to: engine.outputNode, format: nil)
         engine.mainMixerNode.outputVolume = 0.85
     }
 
@@ -236,6 +254,18 @@ final class ECAudioEngine {
 
     func setAuxPan(_ value: Float) {
         auxMixer.pan = max(-1, min(1, value))
+    }
+
+    func setAuxReverb(_ enabled: Bool) {
+        auxReverb.wetDryMix = enabled ? 28 : 0
+    }
+
+    func setMasterEQEnabled(_ enabled: Bool) {
+        masterEQ.bypass = !enabled
+    }
+
+    func setMasterLimiterEnabled(_ enabled: Bool) {
+        masterLimiter.bypass = !enabled
     }
 
     func setGroup(_ group: String, trackID: String) {
