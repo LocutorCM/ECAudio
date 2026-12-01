@@ -227,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const focusBus=project.focusBus||null;
               if(focusBus){delete project.focusBus;window.__ecAudioProject=project;ecSend('saveProject',{project});}
               let ecTempo=Math.max(40,Math.min(300,Number(project.tempo)||120));
+              window.ecSetTransportPlaying?.(false,ecTempo);
               window.ecSetArmedTrack=id=>{ecArmedTrack=String(id||'1');};
               window.ecGetTransportPosition=()=>ecPosition*4*60/(80*ecTempo);
               window.ecSelectedTrack=window.ecSelectedTrack||'1';
