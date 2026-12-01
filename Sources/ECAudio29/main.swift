@@ -275,6 +275,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 alert('EC Audio 29: '+(data.message||'Error de audio'));
                 ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');
               };
+              window.ecAudioBounceFinished=function(data){
+                const message=data.message||'Exportación terminada';
+                const status=document.querySelector('.bottom-bar #status');
+                if(status)status.textContent=message;
+                if(data.success!=='true')alert('EC Audio 29: '+message);
+              };
               window.ecOpenPlugins=function(){
                 const panel=document.getElementById('ecVstPanel');if(!panel)return;
                 panel.style.display='block';ecSend('listAudioUnits');
@@ -338,6 +344,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
+    private func bounceProject() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.audio]
+        panel.nameFieldStringValue = "EC-Audio-Mix.wav"
+        panel.begin { [weak self] response in
+            guard response == .OK, let url = panel.url, let self else { return }
+            self.audioEngine.bounce(to: url) { result in
+                switch result {
+                case .success:
+                    self.sendToWeb("window.ecAudioBounceFinished", values: ["success": "true", "path": url.path, "message": "Mezcla exportada correctamente."])
+                case .failure(let error):
+                    self.sendToWeb("window.ecAudioBounceFinished", values: ["success": "false", "message": error.localizedDescription])
+                }
+            }
+        }
+    }
+
     private func chooseAudioFile(trackID: String) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.audio]
@@ -384,6 +407,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 UserDefaults.standard.set(preferences, forKey: "ECAudio29.Settings")
             case "createTrack":
                 audioEngine.ensureTrack(payload["trackID"] as? String ?? "1")
+            case "bounceProject":
+                bounceProject()
             case "createTracks":
                 let count = max(1, min(64, payload["count"] as? Int ?? 1))
                 let setup = payload["trackSetup"] as? [String: Any] ?? (UserDefaults.standard.dictionary(forKey: "ECAudio29.Project")?["trackSetup"] as? [String: Any] ?? [:])
