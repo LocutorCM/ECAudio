@@ -57,7 +57,7 @@ button{cursor:pointer;border:0}
 <div class="tracks">
 <div class="tracks-toolbar"><div><button class="tool" onclick="openMixer()" title="Abrir Mixer">🎚 Mixer</button> Edición ▾ &nbsp; Funciones ▾ &nbsp; Visualización ▾ &nbsp; ▦ ▦ ⚙️</div><div>Ajuste: <b>Inteligente</b> &nbsp; Arrastre: <b>Sin superpos.</b></div><div>🎧 ⏸ ↕ ⚙️</div></div>
 <div class="ruler"><span>1</span><span>3</span><span>5</span><span>7</span><span>9</span><span>11</span><span>13</span><span>15</span><span>17</span><span>19</span><span>21</span><span>23</span><span>25</span><span>27</span><span>29</span><span>31</span></div>
-<div class="track-head"><div class="th-left"><div class="th-color"></div><div class="th-icon">🎵</div><div><div class="th-name">Audio 1</div><div class="th-sub">Audio • Input 1</div><div style="display:flex;gap:5px;margin-top:5px"><button class="ms">M</button><button class="ms s-on">S</button><button class="ms" style="background:#ff7a00;color:#fff">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div></div><div class="th-knobs"><div class="logic-pan-small"><div class="logic-knob-ring" id="thVol"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#fff"></div></div><div class="logic-knob-labels"><span>-∞</span><span>+6</span></div><div class="logic-pan-val-small" id="thVolVal">0.0 dB</div></div><div class="logic-pan-small"><div class="logic-knob-ring" id="thPan"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-pan-val-small" id="thPanVal">C</div></div></div></div><div class="lane" id="lane"><div class="region">🎤 Audio 1 - Take 1<small>Grabación • 4 compases</small><div class="wave"><i style="height:8px"></i><i style="height:14px"></i><i style="height:18px"></i><i style="height:10px"></i><i style="height:16px"></i><i style="height:12px"></i></div></div><div class="playhead" id="playhead"></div></div></div>
+<div class="track-head"><div class="th-left"><div class="th-color"></div><div class="th-icon">🎵</div><div><div class="th-name">Audio 1</div><div class="th-sub">Audio • Input 1</div><div style="display:flex;gap:5px;margin-top:5px"><button class="ms">M</button><button class="ms s-on">S</button><button class="ms" style="background:#ff7a00;color:#fff">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div></div><div class="th-knobs"><div class="logic-pan-small"><div class="logic-knob-ring" id="thVol"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#fff"></div></div><div class="logic-knob-labels"><span>-∞</span><span>+6</span></div><div class="logic-pan-val-small" id="thVolVal">0.0 dB</div></div><div class="logic-pan-small"><div class="logic-knob-ring" id="thPan"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-pan-val-small" id="thPanVal">C</div></div></div></div><div class="lane" id="lane"><div class="playhead" id="playhead"></div></div></div>
 <div class="empty-area"><button style="background:linear-gradient(90deg,#00e5ff,#ff2d95);color:#fff;padding:10px 16px;border-radius:8px;font-weight:800" onclick="alert('Nueva pista 🎶')">+ Nueva Pista</button></div>
 <div class="bottom-scroll"><div></div></div>
 </div>
@@ -156,6 +156,24 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
  window.ecSelectTrack=id=>{const row=document.querySelector('.track-head[data-track-id="'+id+'"]');if(row){trackRows().forEach(r=>r.classList.remove('selected-track'));row.classList.add('selected-track');}};
 })();
 </script>
+
+
+<script>
+window.ecAudioRecordingLevel=function(level){
+ const row=document.querySelector('.track-head[data-track-id="'+(window.ecSelectedTrack||window.ecArmedTrack||'1')+'"]')||document.querySelector('.track-head');
+ const lane=row?.querySelector('.lane');if(!lane)return;
+ let region=lane.querySelector('.live-recording-region');
+ if(!region){region=document.createElement('div');region.className='region live-recording-region';region.style.left='8px';region.style.width='calc(100% - 16px)';region.style.maxWidth='1200px';region.style.height='60px';region.innerHTML='<small>Grabando • señal de entrada</small><div class="wave-live"></div>';lane.appendChild(region);}
+ const bar=document.createElement('i');bar.style.height=Math.max(3,Math.round(level*48))+'px';bar.style.width='3px';bar.style.minWidth='2px';bar.style.background='#dfffff';bar.style.borderRadius='2px';bar.style.display='block';region.querySelector('.wave-live').appendChild(bar);
+ const wave=region.querySelector('.wave-live');while(wave.children.length>220)wave.firstElementChild.remove();
+};
+</script>
+<style>
+.wave-live{height:36px;display:flex;align-items:center;gap:2px;overflow:hidden;margin-top:5px}
+.track-head.selected-track .th-left{box-shadow:inset 3px 0 #00e5ff}
+.channel.selected-channel{outline:2px solid #00e5ff}
+.ms.i-on{background:#39ff88;color:#06150b;box-shadow:0 0 10px #39ff88}
+</style>
 
 </body>
 </html>
