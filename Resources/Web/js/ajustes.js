@@ -120,9 +120,20 @@ function updateInfo(){
 }
 function markChanged(){if($('saveMsg')){$('saveMsg').textContent='● Cambios sin guardar';$('saveMsg').style.color='#ffe600'}}
 function saveSettings(){
- persistSettings();send('applySettings',settings);
- if($('saveMsg')){$('saveMsg').textContent='✓ Preferencias aplicadas y guardadas';$('saveMsg').style.color='#39ff88'}
+ clearTimeout(saveTimer);
+ settings=collectSettings();
+ try{localStorage.setItem('ecAudio29.settings',JSON.stringify(settings));}catch(_){}
+ if($('saveMsg')){$('saveMsg').textContent='Aplicando preferencias…';$('saveMsg').style.color='#ffe600'}
+ send('applySettings',settings);
 }
+window.ecAudioSettingsApplied=function(){
+ if($('saveMsg')){$('saveMsg').textContent='✓ Preferencias aplicadas y guardadas';$('saveMsg').style.color='#39ff88'}
+};
+window.ecAudioError=function(data){
+ const message=data?.message||'No se pudieron aplicar los ajustes.';
+ if($('saveMsg')){$('saveMsg').textContent='● '+message;$('saveMsg').style.color='#ff5b72'}
+ alert('EC Audio 29: '+message);
+};
 function resetDefaults(){
  currentBufferIdx=2;
  const defaults={sampleRate:'44100',bitDepth:'32 bits flotante',recordFormat:'WAV',recordChannels:'Estéreo',threading:'Automático',latencyCompensation:'Automático',recordLatency:'Automático',countIn:'1 compás'};
