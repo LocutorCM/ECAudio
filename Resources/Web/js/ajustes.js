@@ -137,10 +137,7 @@ function resetDefaults(){
  changeBuffer(2);saveSettings();
 }
 function testAudio(){
- if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
- if(audioCtx.state==='suspended')audioCtx.resume();
- const t=audioCtx.currentTime;
- [0,.5,1,1.5].forEach((delay,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=i%2===0?440:880;g.gain.setValueAtTime(.0001,t+delay);g.gain.linearRampToValueAtTime(.22,t+delay+.05);g.gain.exponentialRampToValueAtTime(.001,t+delay+.4);o.connect(g);g.connect(audioCtx.destination);o.start(t+delay);o.stop(t+delay+.45)});
+ send('testAudio');
  let i=0;const timer=setInterval(()=>{i++;if($('meterL'))$('meterL').style.width=(Math.random()*70+20)+'%';if($('meterR'))$('meterR').style.width=(Math.random()*70+20)+'%';if(i>=16){clearInterval(timer);if($('meterL'))$('meterL').style.width='0%';if($('meterR'))$('meterR').style.width='0%'}},60);
 }
 document.querySelectorAll('.content select,.content input[type=range]').forEach(el=>el.addEventListener('change',()=>{if(el.id==='bufferSlider'||el.id==='bufferSelect'||el.id==='sampleRate')updateLatency();markChanged();persistSettings()}));
