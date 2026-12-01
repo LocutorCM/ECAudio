@@ -93,17 +93,29 @@ button{cursor:pointer;border:0}
    if(e.data.type==='addTrack') window.ecAddTrackFromMixer&&window.ecAddTrackFromMixer(e.data.track);
    if(e.data.type==='selectTrack') window.ecSelectTrack&&window.ecSelectTrack(e.data.trackID);
    if(e.data.type==='mixerStateChanged'){
-    const project=window.__ecAudioProject||{};
-    project.mixerState=e.data.state||{tracks:{},aux:{},master:{}};
-    window.__ecAudioProject=project;
+    const project=window.__ecAudioProject||{},incoming=e.data.state||{};
+    const current=project.mixerState||(project.mixerState={tracks:{},aux:{},master:{}});
+    current.tracks=current.tracks||{};
+    for(const id of Object.keys(current.tracks)){
+     if(!incoming.tracks?.[id])Object.keys(current.tracks[id]).forEach(key=>delete current.tracks[id][key]);
+    }
+    for(const [id,values] of Object.entries(incoming.tracks||{})){
+     const target=current.tracks[id]||(current.tracks[id]={});
+     Object.keys(target).forEach(key=>{if(!(key in values))delete target[key];});
+     Object.assign(target,values);
+    }
+    current.aux=current.aux||{};Object.keys(current.aux).forEach(key=>{if(!(key in (incoming.aux||{})))delete current.aux[key];});Object.assign(current.aux,incoming.aux||{});
+    current.master=current.master||{};Object.keys(current.master).forEach(key=>{if(!(key in (incoming.master||{})))delete current.master[key];});Object.assign(current.master,incoming.master||{});
+    current.solo=incoming.solo||null;
+    project.mixerState=current;window.__ecAudioProject=project;
     try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
     window.__ecAudioSend?.('saveProject',{project});
-    const solo=project.mixerState.solo||null;
+    const solo=current.solo||null,globalMonitor=window.__ecAudioSettings?.monitor!==false;
     document.querySelectorAll('.track-head').forEach(row=>{
-     const id=String(row.dataset.trackId||'1'),state=project.mixerState.tracks?.[id]||{},buttons=row.querySelectorAll('.th-left .ms');
+     const id=String(row.dataset.trackId||'1'),state=current.tracks?.[id]||{},buttons=row.querySelectorAll('.th-left .ms');
      buttons[0]?.classList.toggle('m-on',!!state.muted||(!!solo&&solo!==id));
      buttons[1]?.classList.toggle('s-on',solo===id);
-     buttons[3]?.classList.toggle('i-on',!!state.monitor);
+     buttons[3]?.classList.toggle('i-on',!!state.monitor&&globalMonitor);
      const knobs=row.querySelectorAll('.th-knobs .logic-knob-ring'),labels=row.querySelectorAll('.logic-pan-val-small');
      const gain=Math.max(-100,Math.min(100,20*Math.log10(Math.max(.001,Number(state.volume??1)))/6*100));
      const pan=Math.max(-100,Math.min(100,Number(state.pan??0)*100));
@@ -112,10 +124,22 @@ button{cursor:pointer;border:0}
      if(labels[0])labels[0].textContent=(gain/100*6).toFixed(1)+' dB';
      if(labels[1])labels[1].textContent=pan===0?'C':Math.round(Math.abs(pan))+(pan<0?'L':'R');
     });
-    const master=project.mixerState.master||{};
+    const first=current.tracks?.['1']||{};
+    document.getElementById('m1')?.classList.toggle('m-on',!!first.muted||(!!solo&&solo!=='1'));
+    document.getElementById('s1')?.classList.toggle('s-on',solo==='1');
+    const master=current.master||{};
     document.getElementById('m2')?.classList.toggle('m-on',!!master.muted);
-    const masterKnob=document.getElementById('pan2');
-    if(masterKnob)masterKnob.style.transform='rotate('+(Math.max(-100,Math.min(100,Number(master.pan??0)*100))*1.35)+'deg)';
+    const paintStrip=(id,panID,panLabel,capID,trackID,state,defaultGain)=>{
+     const pan=Math.max(-1,Math.min(1,Number(state.pan??0))),knob=document.getElementById(panID),label=document.getElementById(panLabel);
+     if(knob)knob.style.transform='rotate('+(pan*135)+'deg)';
+     if(label)label.textContent=pan===0?'C':Math.round(Math.abs(pan*100))+(pan<0?'L':'R');
+     const cap=document.getElementById(capID),track=document.getElementById(trackID),gain=Math.max(0,Math.min(1.5,Number(state.volume??defaultGain)));
+     if(cap&&track){const h=track.getBoundingClientRect().height;cap.style.top=Math.max(0,Math.min(h-33,(1-gain/1.5)*(h-33)))+'px';}
+    };
+    paintStrip('1','pan1','pan1Val','fCap1','fTrack1',first,1);
+    paintStrip('master','pan2','pan2Val','fCap2','fTrack2',master,.85);
+    const slider=document.getElementById('masterSlider'),masterKnob=document.getElementById('masterKnob');
+    if(slider&&masterKnob){const width=slider.clientWidth-18;masterKnob.style.left=Math.max(0,Math.min(width,Number(master.volume??.85)/1.5*width))+'px';}
    }
  });
  window.ecMixerCommand=(type,payload={})=>frame.contentWindow.postMessage({source:'ecMain',type,payload},'*');
