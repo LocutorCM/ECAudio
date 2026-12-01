@@ -723,8 +723,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
+    private func persistPluginState() {
+        var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+        project["audioUnitChains"] = audioEngine.pluginSnapshot()
+        UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+    }
+
+    private func sendPluginChain(trackID: String) {
+        let chain = audioEngine.pluginChain(trackID: trackID)
+        if let data = try? JSONSerialization.data(withJSONObject: chain),
+           let json = String(data: data, encoding: .utf8) {
+            sendToWeb("window.ecAudioPluginChainLoaded", values: ["trackID": trackID, "json": json])
+        }
+    }
+
     private func restoreAudioFiles() {
         audioEngine.clearAllAudioRegions()
+        audioEngine.clearAllPlugins()
         let settings = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
         do {
             try audioEngine.applySettings(settings)
@@ -735,6 +750,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         } catch { NSLog("Could not restore audio settings: %@", error.localizedDescription) }
         let project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
         if let mixerState = project["mixerState"] as? [String: Any] { audioEngine.applyMixerState(mixerState) }
+        let savedPluginChains = project["audioUnitChains"] as? [String: [[String: Any]]] ?? [:]
+        if !savedPluginChains.isEmpty {
+            audioEngine.restorePluginChain(savedPluginChains) { [weak self] in
+                for trackID in savedPluginChains.keys { self?.sendPluginChain(trackID: trackID) }
+            }
+        }
         let regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
         let legacyFiles = project["audioFiles"] as? [String: String] ?? [:]
         let legacyOffsets = project["audioOffsets"] as? [String: Double] ?? [:]
@@ -994,11 +1015,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 audioEngine.loadAudioUnit(manufacturer: manufacturer, subtype: subtype, trackID: trackID) { [weak self] result in
                     DispatchQueue.main.async {
                         switch result {
-                        case .success(let name): self?.sendToWeb("window.ecAudioPluginLoaded", values: ["name": name])
+                        case .success(let name):
+                            self?.persistPluginState()
+                            self?.sendToWeb("window.ecAudioPluginLoaded", values: ["name": name, "trackID": trackID])
+                            self?.sendPluginChain(trackID: trackID)
                         case .failure(let error): self?.sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
                         }
                     }
                 }
+            case "getPluginChain":
+                sendPluginChain(trackID: payload["trackID"] as? String ?? "1")
+            case "getPluginParameters":
+                let trackID = payload["trackID"] as? String ?? "1"
+                let index = payload["index"] as? Int ?? 0
+                let parameters = audioEngine.pluginParameters(trackID: trackID, index: index)
+                if let data = try? JSONSerialization.data(withJSONObject: parameters),
+                   let json = String(data: data, encoding: .utf8) {
+                    sendToWeb("window.ecAudioPluginParametersLoaded", values: ["trackID": trackID, "index": String(index), "json": json])
+                }
+            case "setPluginParameter":
+                audioEngine.setPluginParameter(trackID: payload["trackID"] as? String ?? "1",
+                    index: payload["index"] as? Int ?? 0,
+                    address: AUParameterAddress(payload["address"] as? UInt64 ?? 0),
+                    value: Float(payload["value"] as? Double ?? 0))
+            case "setPluginBypass":
+                let trackID = payload["trackID"] as? String ?? "1"
+                audioEngine.setPluginBypass(trackID: trackID, index: payload["index"] as? Int ?? 0,
+                    bypassed: payload["bypassed"] as? Bool ?? false)
+                persistPluginState()
+                sendPluginChain(trackID: trackID)
+            case "removePlugin":
+                let trackID = payload["trackID"] as? String ?? "1"
+                audioEngine.removePlugin(trackID: trackID, index: payload["index"] as? Int ?? 0)
+                persistPluginState()
+                sendPluginChain(trackID: trackID)
+            case "movePlugin":
+                let trackID = payload["trackID"] as? String ?? "1"
+                audioEngine.movePlugin(trackID: trackID, from: payload["from"] as? Int ?? 0, to: payload["to"] as? Int ?? 0)
+                persistPluginState()
+                sendPluginChain(trackID: trackID)
             case "setLoop": audioEngine.setLoop(startSeconds: payload["startSeconds"] as? Double ?? 0, endSeconds: payload["endSeconds"] as? Double ?? 1)
             case "clearLoop": audioEngine.clearLoop()
             case "trackPitch":
