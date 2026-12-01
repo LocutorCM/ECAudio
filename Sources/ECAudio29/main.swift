@@ -292,17 +292,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               };
               window.toggleMS=function(id){
                 const el=document.getElementById(id);if(!el)return;
+                const project=window.__ecAudioProject||{};
+                project.mixerState=project.mixerState||{tracks:{},aux:{},master:{}};
+                project.mixerState.tracks=project.mixerState.tracks||{};
                 if(id.startsWith('m')){
-                  el.classList.toggle('m-on');const trackID=id.slice(1);
-                  ecSend('trackMute',{trackID,muted:el.classList.contains('m-on')});
+                  const trackID=id.slice(1),muted=!el.classList.contains('m-on');
+                  el.classList.toggle('m-on',muted);
+                  project.mixerState.tracks[trackID]=project.mixerState.tracks[trackID]||{};
+                  project.mixerState.tracks[trackID].muted=muted;
+                  ecSend('trackMute',{trackID,muted});
                 }else if(id.startsWith('s')){
-                  const trackID=id.slice(1),solo=!el.classList.contains('s-on');
-                  document.querySelectorAll('.strip .ms[id^="s"]').forEach(b=>b.classList.toggle('s-on',b===el&&solo));
+                  const trackID=id.slice(1),solo=project.mixerState.solo===trackID?null:trackID;
+                  project.mixerState.solo=solo;
+                  document.querySelectorAll('.strip .ms[id^="s"]').forEach(b=>b.classList.toggle('s-on',b===el&&solo===trackID));
                   document.querySelectorAll('.strip .ms[id^="m"]').forEach(m=>{
-                    const muted=solo&&m.id!=='m'+trackID;m.classList.toggle('m-on',muted);
-                    ecSend('trackMute',{trackID:m.id.slice(1),muted});
+                    const otherID=m.id.slice(1),manual=!!project.mixerState.tracks[otherID]?.muted;
+                    const muted=solo?otherID!==solo:manual;
+                    m.classList.toggle('m-on',muted);ecSend('trackMute',{trackID:otherID,muted});
                   });
                 }
+                window.__ecAudioProject=project;
+                try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
+                ecSend('saveProject',{project});ecSend('applyMixerState',{state:project.mixerState});
               };
               window.openSettings=()=>ecSend('showSettings');
               window.openMixer=()=>ecSend('toggleMixer');
