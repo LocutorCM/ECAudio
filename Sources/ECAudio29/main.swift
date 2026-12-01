@@ -913,18 +913,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 let regionID = payload["regionID"] as? String ?? ""
                 let startSeconds = max(0, payload["startSeconds"] as? Double ?? 0)
                 let durationSeconds = max(0, payload["durationSeconds"] as? Double ?? 0)
-                try audioEngine.updateAudioRegion(trackID: trackID, regionID: regionID, startSeconds: startSeconds, durationSeconds: durationSeconds)
+                let actualDuration = try audioEngine.updateAudioRegion(trackID: trackID, regionID: regionID, startSeconds: startSeconds, durationSeconds: durationSeconds)
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
                 var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
                 if var clips = regions[trackID], let index = clips.firstIndex(where: { ($0["id"] as? String) == regionID }) {
                     clips[index]["startSeconds"] = startSeconds
-                    clips[index]["duration"] = durationSeconds
+                    clips[index]["duration"] = actualDuration
                     regions[trackID] = clips; project["audioRegions"] = regions
                     var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
                     metadata[trackID] = clips[index]; project["audioMeta"] = metadata
                 }
                 project["modifiedAt"] = ISO8601DateFormatter().string(from: Date())
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+                sendToWeb("window.ecAudioRegionUpdated", values: ["trackID":trackID,"regionID":regionID,"startSeconds":String(startSeconds),"durationSeconds":String(actualDuration)])
             case "splitAudioRegion":
                 let trackID = payload["trackID"] as? String ?? "1"
                 let regionID = payload["regionID"] as? String ?? ""
