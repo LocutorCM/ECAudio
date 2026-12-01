@@ -31,7 +31,7 @@ function readSettings(){
   ['Procesamiento multihilo','threading'],
   ['Cuenta atrás','countIn']
  ];
- labels.forEach(([label,key])=>{const el=selectFor(label);if(el&&settings[key]!==undefined&&Array.from(el.options).some(o=>o.text===settings[key]||o.value===settings[key])){const option=Array.from(el.options).find(o=>o.text===settings[key]||o.value===settings[key]);el.value=option.value;}});
+ labels.forEach(([label,key])=>{const el=selectFor(label);if(el&&settings[key]!==undefined){const option=Array.from(el.options).find(o=>(o.text===settings[key]||o.value===settings[key])&&!o.disabled);if(option)el.value=option.value;}});
  if($('footerDevice'))$('footerDevice').textContent=$('outputDevice')?.selectedOptions?.[0]?.textContent||'Sistema';
  updateLatency();
 }
