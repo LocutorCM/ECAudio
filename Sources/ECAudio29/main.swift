@@ -407,6 +407,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 region.style.width=Math.max(24,duration*ecTempo/3)+'px';
                 const caption=document.createElement('small');caption.textContent=data.name||'Audio importado';region.appendChild(caption);lane.appendChild(region);
                 const sub=row.querySelector('.th-sub');if(sub)sub.textContent=(row.querySelector('.th-name')?.textContent||'Audio')+' • '+(data.name||'archivo');
+                const current=window.__ecAudioProject||{};
+                current.audioFiles=current.audioFiles||{};if(data.path)current.audioFiles[id]=data.path;
+                current.audioOffsets=current.audioOffsets||{};current.audioOffsets[id]=startSeconds;
+                current.audioMeta=current.audioMeta||{};
+                current.audioMeta[id]={name:data.name||'Audio importado',duration,startSeconds,path:data.path||''};
+                current.modifiedAt=new Date().toISOString();
+                window.__ecAudioProject=current;
+                try{localStorage.setItem('ecAudio29.project',JSON.stringify(current));}catch(_){}
+                ecSend('saveProject',{project:current});
               };
               window.ecAudioRecordingFinished=function(data){
                 const prefs=window.__ecAudioSettings||{};
