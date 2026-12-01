@@ -442,6 +442,40 @@ final class ECAudioEngine {
         tracks[trackID] = track
     }
 
+    func testOutput() throws {
+        try startEngineIfNeeded()
+        let outputFormat = engine.mainMixerNode.outputFormat(forBus: 0)
+        let sampleRate = outputFormat.sampleRate > 0 ? outputFormat.sampleRate : 44100
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: max(1, outputFormat.channelCount)) else {
+            throw NSError(domain: "ECAudio", code: 51, userInfo: [NSLocalizedDescriptionKey: "No se pudo preparar el tono de prueba."])
+        }
+        let frameCount = AVAudioFrameCount(sampleRate * 1.6)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount), let channels = buffer.floatChannelData else {
+            throw NSError(domain: "ECAudio", code: 52, userInfo: [NSLocalizedDescriptionKey: "No se pudo crear el tono de prueba."])
+        }
+        buffer.frameLength = frameCount
+        for frame in 0..<Int(frameCount) {
+            let time = Double(frame) / sampleRate
+            let frequency = time < 0.8 ? 440.0 : 880.0
+            let localTime = time < 0.8 ? time : time - 0.8
+            let envelope = min(1, min(time / 0.03, (1.6 - time) / 0.08))
+            let value = Float(sin(2 * Double.pi * frequency * localTime) * 0.18 * max(0, envelope))
+            for channel in 0..<Int(format.channelCount) { channels[channel][frame] = value }
+        }
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        player.scheduleBuffer(buffer, at: nil, options: []) { [weak self, weak player] in
+            guard let self, let player else { return }
+            DispatchQueue.main.async {
+                player.stop()
+                self.engine.disconnectNodeOutput(player)
+                self.engine.detach(player)
+            }
+        }
+        player.play()
+    }
+
     func ensureTrack(_ trackID: String) { _ = makeTrackIfNeeded(trackID) }
 
     func setVolume(_ value: Float, trackID: String) {
