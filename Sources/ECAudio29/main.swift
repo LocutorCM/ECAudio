@@ -1066,6 +1066,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     index: payload["index"] as? Int ?? 0,
                     address: AUParameterAddress(payload["address"] as? UInt64 ?? 0),
                     value: Float(payload["value"] as? Double ?? 0))
+            case "commitPluginParameters":
                 persistPluginState()
             case "setPluginBypass":
                 let trackID = payload["trackID"] as? String ?? "1"
