@@ -216,14 +216,14 @@ function hydrateMixerState(){
   if(!channel)return;
   const set=(selector,active)=>channel.querySelector(selector)?.classList.toggle('effect-on',!!active);
   set('button[onclick*="toggleTrackEQ"]',state.eq);set('button[onclick*="toggleTrackCompressor"]',state.compressor);set('button[onclick*="toggleSend"]',Number(state.send)>0);
-  channel.querySelector('#m-'+id)?.classList.toggle('m-on',!!state.muted);
+  channel.querySelector('#m-'+id)?.classList.toggle('m-on',!!state.muted||(!!mixerState.solo&&mixerState.solo!==id));
   channel.querySelector('#s-'+id)?.classList.toggle('s-on',mixerState.solo===id);
   channel.querySelector('.ms[onclick*="toggleInputMonitor"]')?.classList.toggle('i-on',!!state.monitor);
   const group=state.group||'Stereo Out';channel.querySelectorAll('button[onclick*="cycleTrackGroup"]').forEach(b=>{b.dataset.group=group;b.textContent=b.classList.contains('dark')?group:group;});
  });
  const aux=document.querySelector('.channel[data-id="aux"]'),masterChannel=document.querySelector('.channel[data-id="master"]');
  muteState.aux=!!mixerState.aux?.muted;
- if(aux){aux.querySelector('#m-aux')?.classList.toggle('m-on',!!mixerState.aux?.muted);aux.querySelector('#s-aux')?.classList.toggle('s-on',mixerState.solo==='aux');aux.querySelector('button[onclick*="toggleAuxReverb"]')?.classList.toggle('effect-on',!!mixerState.aux?.reverb);}
+ if(aux){aux.querySelector('#m-aux')?.classList.toggle('m-on',!!mixerState.aux?.muted||(!!mixerState.solo&&mixerState.solo!=='aux'));aux.querySelector('#s-aux')?.classList.toggle('s-on',mixerState.solo==='aux');aux.querySelector('button[onclick*="toggleAuxReverb"]')?.classList.toggle('effect-on',!!mixerState.aux?.reverb);}
  if(masterChannel){masterChannel.querySelector('#m-master')?.classList.toggle('m-on',!!mixerState.master?.muted);masterChannel.querySelector('button[onclick*="toggleMasterEQ"]')?.classList.toggle('effect-on',!!mixerState.master?.eq);masterChannel.querySelector('button[onclick*="toggleMasterLimiter"]')?.classList.toggle('effect-on',!!mixerState.master?.limiter);}
  if(mixerState.solo)soloTrackID=mixerState.solo;
  sendAudio('applyMixerState',{state:mixerState});
