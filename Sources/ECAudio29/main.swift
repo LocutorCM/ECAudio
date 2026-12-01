@@ -569,7 +569,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let settings = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
         do {
             try audioEngine.applySettings(settings)
-            if let monitor = settings["monitor"] as? Bool { try audioEngine.setInputMonitoring(monitor) }
+            if let monitor = settings["monitor"] as? Bool {
+                let hasInput = (settings["inputDevice"] as? String) != "none"
+                try audioEngine.setInputMonitoring(monitor && hasInput)
+            }
         } catch { NSLog("Could not restore audio settings: %@", error.localizedDescription) }
         let project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
         if let mixerState = project["mixerState"] as? [String: Any] { audioEngine.applyMixerState(mixerState) }
