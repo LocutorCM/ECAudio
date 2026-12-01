@@ -206,7 +206,7 @@ window.ecAudioRecordingLevel=function(level){
 #ecVstPanel{position:fixed;right:18px;top:72px;width:320px;max-height:70vh;overflow:auto;background:#11131c;border:1px solid #4a5268;padding:12px;border-radius:12px;z-index:450;display:none}
 </style>
 <div id="ecEditOverlay" style="display:none"></div>
-<div id="ecVstPanel"><b>Audio Units disponibles</b><p style="color:#aaa;font-size:11px;margin:8px 0">El host AU/VST todavía requiere integración nativa; esta lista no carga plugins externos.</p><div id="ecVstList"></div><button onclick="document.getElementById('ecVstPanel').style.display='none'">Cerrar</button></div>
+<div id="ecVstPanel"><b>Audio Units disponibles</b><p style="color:#aaa;font-size:11px;margin:8px 0">Se muestran Audio Units de efecto disponibles en macOS. VST2/VST3 no están soportados en esta versión.</p><div id="ecVstList"></div><button onclick="document.getElementById('ecVstPanel').style.display='none'">Cerrar</button></div>
 <script>
 (function(){
  let selectedRegion=null,clipboard=null,loop=null,loopTimer=null,metroTimer=null,metroOn=false,bpm=120,beats=4,beatIndex=0;
