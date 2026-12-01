@@ -11,6 +11,7 @@ final class ECAudioEngine {
         let compressor: AVAudioUnitEffect
         let timePitch: AVAudioUnitTimePitch
         var plugins: [AVAudioUnit]
+        var outputGroup: String
         var file: AVAudioFile?
         var sourceURL: URL?
         var volume: Float
@@ -23,6 +24,7 @@ final class ECAudioEngine {
     private let engine = AVAudioEngine()
     private let auxMixer = AVAudioMixerNode()
     private var tracks: [String: Track] = [:]
+    private var groupMixers: [String: AVAudioMixerNode] = [:]
     private var recordingFile: AVAudioFile?
     private var recordingURL: URL?
     private var recordingTrackID: String?
@@ -46,7 +48,7 @@ final class ECAudioEngine {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, sendNode: track.sendNode, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
+        tracks[trackID] = Track(player: track.player, mixer: track.mixer, sendNode: track.sendNode, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, outputGroup: track.outputGroup, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
         try startEngineIfNeeded()
     }
 
@@ -148,6 +150,29 @@ final class ECAudioEngine {
 
     func setAuxVolume(_ value: Float) {
         auxMixer.outputVolume = max(0, min(1.5, value))
+    }
+
+    func setGroup(_ group: String, trackID: String) {
+        var track = makeTrackIfNeeded(trackID)
+        let destination: AVAudioMixerNode
+        if group == "Stereo Out" {
+            destination = engine.mainMixerNode
+        } else {
+            if let existing = groupMixers[group] {
+                destination = existing
+            } else {
+                let bus = AVAudioMixerNode()
+                engine.attach(bus)
+                engine.connect(bus, to: engine.mainMixerNode, format: nil)
+                groupMixers[group] = bus
+                destination = bus
+            }
+        }
+        engine.disconnectNodeOutput(track.mixer)
+        engine.connect(track.mixer, to: destination, format: nil)
+        engine.connect(track.mixer, to: track.sendNode, format: nil)
+        track.outputGroup = group
+        tracks[trackID] = track
     }
 
     func setVolume(_ value: Float, trackID: String) {
@@ -302,7 +327,7 @@ final class ECAudioEngine {
         engine.connect(mixer, to: engine.mainMixerNode, format: nil)
         engine.connect(mixer, to: sendNode, format: nil)
         engine.connect(sendNode, to: auxMixer, format: nil)
-        let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
+        let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
         return created
     }
