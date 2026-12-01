@@ -147,17 +147,28 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
    row.addEventListener('mousedown',e=>{if(!e.target.closest('button')){trackRows().forEach(r=>r.classList.remove('selected-track'));row.classList.add('selected-track');window.ecSelectedTrack=id;document.getElementById('mixerFrame')?.contentWindow.postMessage({source:'ecMain',type:'selectTrack',payload:{trackID:id}},'*');}});
  }
  window.ecAddTrackFromMixer=function(track){
-   if(document.querySelector('.track-head[data-track-id="'+track.id+'"]'))return;
+   const id=String(track.id);
+   if(document.querySelector('.track-head[data-track-id="'+id+'"]'))return;
    const base=document.querySelector('.track-head');if(!base)return;
-   const row=base.cloneNode(true);row.dataset.trackId=String(track.id);
-   row.querySelector('.th-name').textContent=track.name;
-   row.querySelector('.th-sub').textContent=(track.typeName||'Audio')+' • '+(track.input||('Input '+track.id));
+   const row=base.cloneNode(true);row.dataset.trackId=id;
+   const title=row.querySelector('.th-name');if(title)title.textContent=track.name||((track.typeName||'Audio')+' '+id);
+   const subtitle=row.querySelector('.th-sub');if(subtitle)subtitle.textContent=(track.typeName||'Audio')+' • '+(track.input||('Input '+id));
    if(track.icon){const icon=row.querySelector('.th-icon');if(icon)icon.textContent=track.icon;}
    if(track.color){const color=row.querySelector('.th-color');if(color)color.style.background=track.color;}
-   const lane=row.querySelector('.lane');if(lane){lane.id='lane-'+track.id;lane.querySelectorAll('.region').forEach(n=>n.remove());}
-   row.querySelectorAll('[id]').forEach(n=>{if(n.id!=='lane-'+track.id)n.removeAttribute('id');});
+   const lane=row.querySelector('.lane');if(lane){lane.id='lane-'+id;lane.querySelectorAll('.region').forEach(n=>n.remove());}
+   row.querySelectorAll('[id]').forEach(n=>{if(n.id!=='lane-'+id)n.removeAttribute('id');});
    const empty=document.querySelector('.empty-area');document.querySelector('.tracks').insertBefore(row,empty);
-   wireRow(row,String(track.id));
+   wireRow(row,id);
+   const project=window.__ecAudioProject||{};
+   const list=Array.isArray(project.tracks)?project.tracks:[];
+   if(!list.some(t=>String(t.id)===id)){
+    list.push({id,typeName:track.typeName||'Audio',name:track.name||('Audio '+id),input:track.input||('Input '+id),icon:track.icon||'🎵',color:track.color||'#00e5ff',format:'Mono'});
+    project.tracks=list;project.trackCount=list.length;
+    if(project.trackSetup)project.trackSetup.count=list.length;
+    window.__ecAudioProject=project;
+    try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
+    send('saveProject',{project});
+   }
  };
  trackRows().forEach((r,i)=>wireRow(r,r.dataset.trackId||String(i+1)));
  const add=document.querySelector('.empty-area button');
