@@ -7,6 +7,9 @@ final class ECAudioEngine {
         let mixer: AVAudioMixerNode
         var file: AVAudioFile?
         var sourceURL: URL?
+        var volume: Float
+        var pan: Float
+        var isMuted: Bool
     }
 
     private let engine = AVAudioEngine()
@@ -25,7 +28,7 @@ final class ECAudioEngine {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, file: file, sourceURL: url)
+        tracks[trackID] = Track(player: track.player, mixer: track.mixer, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted)
         try startEngineIfNeeded()
     }
 
@@ -44,18 +47,24 @@ final class ECAudioEngine {
     }
 
     func setVolume(_ value: Float, trackID: String) {
-        let track = makeTrackIfNeeded(trackID)
-        track.mixer.outputVolume = max(0, min(1.5, value))
+        var track = makeTrackIfNeeded(trackID)
+        track.volume = max(0, min(1.5, value))
+        track.mixer.outputVolume = track.isMuted ? 0 : track.volume
+        tracks[trackID] = track
     }
 
     func setPan(_ value: Float, trackID: String) {
-        let track = makeTrackIfNeeded(trackID)
-        track.mixer.pan = max(-1, min(1, value))
+        var track = makeTrackIfNeeded(trackID)
+        track.pan = max(-1, min(1, value))
+        track.mixer.pan = track.pan
+        tracks[trackID] = track
     }
 
     func setMuted(_ muted: Bool, trackID: String) {
-        let track = makeTrackIfNeeded(trackID)
-        track.mixer.outputVolume = muted ? 0 : 1
+        var track = makeTrackIfNeeded(trackID)
+        track.isMuted = muted
+        track.mixer.outputVolume = muted ? 0 : track.volume
+        tracks[trackID] = track
     }
 
     func setMasterVolume(_ value: Float) {
@@ -108,7 +117,7 @@ final class ECAudioEngine {
         engine.attach(mixer)
         engine.connect(player, to: mixer, format: nil)
         engine.connect(mixer, to: engine.mainMixerNode, format: nil)
-        let created = Track(player: player, mixer: mixer, file: nil, sourceURL: nil)
+        let created = Track(player: player, mixer: mixer, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false)
         tracks[id] = created
         return created
     }
