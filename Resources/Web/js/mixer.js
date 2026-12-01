@@ -80,6 +80,9 @@ function renderMixer(){
   </div>
   <div class="add-btn" onclick="addTrack()">+<span style="font-size:11px">Añadir<br>pista</span></div>`;
   document.getElementById('mixer').innerHTML=html;
+  document.querySelectorAll('.channel[data-type="audio"]').forEach(channel=>{
+    channel.addEventListener('mousedown',()=>{try{window.parent.postMessage({source:'ecMixer',type:'selectTrack',trackID:channel.dataset.id},'*');}catch(_){}});
+  });
   // Activar ruedas y faders para todas
   [...tracks.map(t=>t.id),'aux','master'].forEach(id=>{ makeLogicKnob('pan-'+id,'panVal-'+id,id); makeFader('fCap-'+id,'fTrack-'+id,id); });
 }
@@ -167,4 +170,5 @@ window.addEventListener('message',event=>{
     const id=String(event.data.payload?.trackID||'1');
     document.querySelectorAll('.channel').forEach(ch=>ch.classList.toggle('selected-channel',ch.dataset.id===id));
   }
+  if(event.data.type==='addTrack'){addTrack();}
 });
