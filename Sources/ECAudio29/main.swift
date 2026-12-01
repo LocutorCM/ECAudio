@@ -88,17 +88,152 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         """
         let pageSpecific: String
         switch screen {
-        case "project", "trackType":
-            pageSpecific = "window.closeWindow = function() { window.__ecAudioSend('showProject'); };"
+        case "project":
+            pageSpecific = """
+              window.crear = function() {
+                const project = {
+                  name: (document.getElementById('nombre')?.value || 'Mi proyecto').trim(),
+                  templateName: window.elegido || 'Proyecto Vacío',
+                  template: 'empty',
+                  tempo: Math.max(40, Math.min(300, Number(document.getElementById('bpm')?.value || 120))),
+                  key: document.getElementById('tono')?.value || 'Do mayor',
+                  createdAt: new Date().toISOString()
+                };
+                try { localStorage.setItem('ecAudio29.project', JSON.stringify(project)); } catch (_) {}
+                window.__ecAudioProject = project;
+                window.__ecAudioSend('showTrackType', {project});
+              };
+              window.closeWindow = function() { window.__ecAudioSend('showProject'); };
+            """
+        case "trackType":
+            pageSpecific = """
+              window.crear = function() {
+                const selected = document.querySelector('.card.sel');
+                const icon = selected?.querySelector('.icon')?.textContent?.trim() || '🎵';
+                const project = window.__ecAudioProject || {};
+                const track = {
+                  typeName: window.tipo || selected?.querySelector('b')?.textContent?.trim() || 'Audio',
+                  count: 1,
+                  format: 'Mono',
+                  icon,
+                  input: document.querySelector('.opt select')?.value || 'Input 1',
+                  output: document.querySelectorAll('.opt select')[1]?.value || 'Stereo Out',
+                  monitor: !!document.querySelector('.opt input[type=checkbox]')?.checked,
+                  record: !!document.querySelectorAll('.opt input[type=checkbox]')[1]?.checked,
+                  color: document.getElementById('colorPick')?.value || '#00e5ff',
+                  name: (document.getElementById('nombre')?.value || 'Audio 1').trim()
+                };
+                project.trackSetup = track;
+                project.trackCount = 1;
+                window.__ecAudioProject = project;
+                try { localStorage.setItem('ecAudio29.project', JSON.stringify(project)); } catch (_) {}
+                window.__ecAudioSend('showInterface', {project});
+              };
+              window.closeWindow = function() { window.__ecAudioSend('showProject'); };
+            """
         case "interface":
             pageSpecific = """
-              window.openSettings = function() { window.__ecAudioSend('showSettings'); };
-              window.openMixer = function() { window.__ecAudioSend('toggleMixer'); };
+              let ecPlaying = false, ecRecording = false, ecTimer = null, ecPosition = 0, ecArmedTrack = '1';
+              const ecSend = (action, payload = {}) => window.__ecAudioSend(action, payload);
+              window.togglePlay = function() {
+                ecPlaying = !ecPlaying;
+                document.getElementById('btnPlay')?.classList.toggle('on-play', ecPlaying);
+                if (ecPlaying) {
+                  ecSend('play');
+                  ecTimer = setInterval(() => {
+                    ecPosition = (ecPosition + 3) % 900;
+                    const head = document.getElementById('playhead');
+                    if (head) head.style.left = ecPosition + 'px';
+                    const bar = document.getElementById('lcdBar');
+                    if (bar) bar.textContent = String(Math.floor(ecPosition / 80) + 1).padStart(3, '0') + ' 1 1';
+                  }, 60);
+                } else { clearInterval(ecTimer); ecSend('stop'); }
+              };
+              window.stop = function() {
+                ecPlaying = false; clearInterval(ecTimer); ecSend('stop');
+                document.getElementById('btnPlay')?.classList.remove('on-play');
+                ecPosition = 0;
+                const head = document.getElementById('playhead'); if (head) head.style.left = '0px';
+                const bar = document.getElementById('lcdBar'); if (bar) bar.textContent = '001 1 1';
+              };
+              window.toStart = window.stop;
+              window.back = function() { ecPosition = Math.max(0, ecPosition - 80); const h=document.getElementById('playhead'); if(h)h.style.left=ecPosition+'px'; };
+              window.toggleRec = function() {
+                ecRecording = !ecRecording;
+                document.getElementById('btnRec')?.classList.toggle('on-rec', ecRecording);
+                ecSend(ecRecording ? 'startRecording' : 'stopRecording', {trackID: ecArmedTrack});
+              };
+              window.toggleMS = function(id) {
+                const el = document.getElementById(id); if (!el) return;
+                if (id.startsWith('m')) {
+                  el.classList.toggle('m-on');
+                  ecSend('trackMute', {trackID:'1', muted:el.classList.contains('m-on')});
+                } else if (id.startsWith('s')) {
+                  el.classList.toggle('s-on');
+                  document.querySelectorAll('.strip .ms[id^="m"]').forEach(m => {
+                    const muted = el.classList.contains('s-on') && m.id !== 'm1';
+                    m.classList.toggle('m-on', muted);
+                    ecSend('trackMute', {trackID:m.id.slice(1), muted});
+                  });
+                }
+              };
+              window.openSettings = function() { ecSend('showSettings'); };
+              window.openMixer = function() { ecSend('toggleMixer'); };
+              const importButton = document.createElement('button');
+              importButton.className = 'tool'; importButton.type = 'button'; importButton.textContent = '＋ Importar audio';
+              importButton.style.cssText = 'width:auto;padding:0 10px;margin-left:8px';
+              importButton.onclick = () => ecSend('importAudio', {trackID:'1'});
+              document.querySelector('.tracks-toolbar > div')?.prepend(importButton);
+              const recordArm = document.querySelector('.th-left button:nth-of-type(3)');
+              if (recordArm) { recordArm.title='Armar grabación'; recordArm.onclick=()=>{ecArmedTrack='1';recordArm.classList.toggle('r-on');}; }
+              window.ecAudioFileImported = ({name, trackID}) => {
+                const lane = document.getElementById('lane'); if (!lane) return;
+                lane.querySelector('.imported-region')?.remove();
+                const region = document.createElement('div'); region.className='region imported-region';
+                region.style.left='8px'; region.textContent=name || 'Audio importado';
+                lane.appendChild(region);
+                const sub=document.querySelector('.th-sub'); if(sub)sub.textContent='Audio importado • '+(name||'archivo');
+              };
+              window.ecAudioRecordingFinished = ({name, path}) => {
+                ecRecording=false; document.getElementById('btnRec')?.classList.remove('on-rec');
+                window.ecAudioFileImported({name, path, trackID:ecArmedTrack});
+              };
+              window.ecAudioError = ({message}) => {
+                alert('EC Audio 29: ' + message);
+                ecRecording=false; document.getElementById('btnRec')?.classList.remove('on-rec');
+              };
+              const fader = document.getElementById('fCap1'), faderTrack = document.getElementById('fTrack1');
+              if (fader && faderTrack) {
+                let dragging=false;
+                fader.addEventListener('mousedown', e=>{dragging=true;e.preventDefault();});
+                window.addEventListener('mouseup',()=>dragging=false);
+                window.addEventListener('mousemove',e=>{
+                  if(!dragging)return;
+                  const r=faderTrack.getBoundingClientRect(), y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));
+                  fader.style.top=y+'px'; ecSend('trackVolume',{trackID:'1',value:1.5*(1-y/(r.height-33))});
+                });
+              }
+              const masterKnob=document.getElementById('masterKnob'), masterSlider=document.getElementById('masterSlider');
+              if(masterKnob && masterSlider){
+                let dragging=false;
+                masterKnob.addEventListener('mousedown',e=>{dragging=true;e.preventDefault();});
+                window.addEventListener('mouseup',()=>dragging=false);
+                window.addEventListener('mousemove',e=>{
+                  if(!dragging)return;
+                  const r=masterSlider.getBoundingClientRect(),x=Math.max(0,Math.min(r.width-18,e.clientX-r.left));
+                  masterKnob.style.left=x+'px';masterKnob.style.right='auto';ecSend('masterVolume',{value:1.5*x/(r.width-18)});
+                });
+              }
             """
         case "mixer":
-            pageSpecific = "window.closeMixer = function() { window.__ecAudioSend('toggleMixer'); };"
+            pageSpecific = """
+              window.closeMixer = function() { window.__ecAudioSend('toggleMixer'); };
+              window.ecAudioError = ({message}) => alert('EC Audio 29: ' + message);
+            """
         case "settings":
-            pageSpecific = "window.saveSettings = function() { window.__ecAudioSend('showInterface'); };"
+            pageSpecific = """
+              window.saveSettings = function() { window.__ecAudioSend('showInterface'); };
+            """
         default: pageSpecific = ""
         }
         let stored = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
