@@ -88,8 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func bridgeScript(for screen: String) -> String {
         let savedProject = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
         let savedSettings = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
-        let projectJSON = (try? JSONSerialization.data(withJSONObject: savedProject, options: [.sortedKeys]).flatMap { String(data: $0, encoding: .utf8) }) ?? "{}"
-        let settingsJSON = (try? JSONSerialization.data(withJSONObject: savedSettings, options: [.sortedKeys]).flatMap { String(data: $0, encoding: .utf8) }) ?? "{}"
+        let projectData = (try? JSONSerialization.data(withJSONObject: savedProject, options: [.sortedKeys])) ?? Data("{}".utf8)
+        let settingsData = (try? JSONSerialization.data(withJSONObject: savedSettings, options: [.sortedKeys])) ?? Data("{}".utf8)
+        let projectJSON = String(data: projectData, encoding: .utf8) ?? "{}"
+        let settingsJSON = String(data: settingsData, encoding: .utf8) ?? "{}"
         let common = """
         (() => {
           const send = (action, payload = {}) => {
