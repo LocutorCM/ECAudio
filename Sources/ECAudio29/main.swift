@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import AVFoundation
 
 @main
 struct ECAudio29App {
@@ -12,10 +13,11 @@ struct ECAudio29App {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var currentScreen = "logo"
+    private let audioEngine = ECAudioEngine()
     private var webDirectory: URL {
         Bundle.main.resourceURL!.appendingPathComponent("Web", isDirectory: true)
     }
@@ -27,7 +29,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         webView.setValue(false, forKey: "drawsBackground")
+        audioEngine.onRecordingFinished = { [weak self] path, name in
+            DispatchQueue.main.async {
+                self?.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name])
+            }
+        }
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
@@ -43,7 +51,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.center()
         window.contentView = webView
 
-        // The HTML artwork already contains its own Logic-style traffic lights.
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             window.standardWindowButton(button)?.isHidden = true
         }
@@ -51,7 +58,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         showScreen("logo")
-
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             guard let self, self.currentScreen == "logo" else { return }
             self.showScreen("project")
@@ -62,27 +68,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func showScreen(_ screen: String) {
         currentScreen = screen
-        let files = [
-            "logo": "logo.html",
-            "project": "proyecto.html",
-            "trackType": "tipo-pista.html",
-            "interface": "interfaz.html",
-            "mixer": "mixer.html",
-            "settings": "ajustes.html"
-        ]
+        let files = ["logo":"logo.html","project":"proyecto.html","trackType":"tipo-pista.html","interface":"interfaz.html","mixer":"mixer.html","settings":"ajustes.html"]
         guard let file = files[screen] else { return }
-
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
-        let script = bridgeScript(for: screen)
-        controller.addUserScript(WKUserScript(
-            source: script,
-            injectionTime: .atDocumentEnd,
-            forMainFrameOnly: true
-        ))
-
-        let url = webDirectory.appendingPathComponent(file)
-        webView.loadFileURL(url, allowingReadAccessTo: webDirectory)
+        controller.addUserScript(WKUserScript(source: bridgeScript(for: screen), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        webView.loadFileURL(webDirectory.appendingPathComponent(file), allowingReadAccessTo: webDirectory)
     }
 
     private func bridgeScript(for screen: String) -> String {
@@ -93,68 +84,86 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
           };
           window.__ecAudioSend = send;
           document.addEventListener('keydown', (event) => {
-            if (event.key && event.key.toLowerCase() === 'x' &&
-                !['INPUT','TEXTAREA','SELECT'].includes((document.activeElement && document.activeElement.tagName) || '')) {
-              event.preventDefault();
-              event.stopImmediatePropagation();
-              send('toggleMixer');
+            if (event.key && event.key.toLowerCase() === 'x' && !['INPUT','TEXTAREA','SELECT'].includes((document.activeElement && document.activeElement.tagName) || '')) {
+              event.preventDefault(); event.stopImmediatePropagation(); send('toggleMixer');
             }
-            if (event.key === 'Escape' && \(screen == "settings" ? "true" : "false")) {
-              event.preventDefault();
-              send('showInterface');
-            }
+            if (event.key === 'Escape' && \(screen == "settings" ? "true" : "false")) { event.preventDefault(); send('showInterface'); }
           }, true);
         """
         let pageSpecific: String
         switch screen {
-        case "project":
-            pageSpecific = """
-              window.closeWindow = function() { window.__ecAudioSend('showProject'); };
-            """
-        case "trackType":
-            pageSpecific = """
-              window.closeWindow = function() { window.__ecAudioSend('showProject'); };
-            """
+        case "project", "trackType":
+            pageSpecific = "window.closeWindow = function() { window.__ecAudioSend('showProject'); };"
         case "interface":
             pageSpecific = """
               window.openSettings = function() { window.__ecAudioSend('showSettings'); };
               window.openMixer = function() { window.__ecAudioSend('toggleMixer'); };
             """
         case "mixer":
-            pageSpecific = """
-              window.closeMixer = function() { window.__ecAudioSend('toggleMixer'); };
-            """
+            pageSpecific = "window.closeMixer = function() { window.__ecAudioSend('toggleMixer'); };"
         case "settings":
-            pageSpecific = """
-              window.saveSettings = function() { window.__ecAudioSend('showInterface'); };
-            """
-        default:
-            pageSpecific = ""
+            pageSpecific = "window.saveSettings = function() { window.__ecAudioSend('showInterface'); };"
+        default: pageSpecific = ""
         }
-        let storedProject = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
-        let projectData = (try? JSONSerialization.data(withJSONObject: storedProject, options: [.fragmentsAllowed])) ?? Data("{}".utf8)
-        let projectJSON = String(data: projectData, encoding: .utf8) ?? "{}"
-        let bootstrap = "window.__ecAudioProject = \(projectJSON);\n"
-        return bootstrap + common + pageSpecific + "})();"
+        let stored = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+        let data = (try? JSONSerialization.data(withJSONObject: stored, options: [.fragmentsAllowed])) ?? Data("{}".utf8)
+        let json = String(data: data, encoding: .utf8) ?? "{}"
+        return "window.__ecAudioProject = \(json);\n" + common + pageSpecific + "})();"
+    }
+
+    private func sendToWeb(_ function: String, values: [String: String]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: values),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("\(function)(\(json));", completionHandler: nil)
+    }
+
+    private func chooseAudioFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.begin { [weak self] response in
+            guard response == .OK, let url = panel.url, let self else { return }
+            do {
+                try self.audioEngine.importAudio(url: url, trackID: "1")
+                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent])
+            } catch {
+                self.sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
+            }
+        }
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any],
-              let action = body["action"] as? String else { return }
+        guard let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
         let payload = body["payload"] as? [String: Any] ?? [:]
-        if let project = payload["project"] as? [String: Any] {
-            UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+        if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
+        do {
+            switch action {
+            case "saveProject": break
+            case "showProject": showScreen("project")
+            case "showTrackType": showScreen("trackType")
+            case "showInterface": showScreen("interface")
+            case "showSettings": showScreen("settings")
+            case "toggleMixer":
+                if currentScreen == "interface" { showScreen("mixer") }
+                else if currentScreen == "mixer" { showScreen("interface") }
+            case "importAudio": chooseAudioFile()
+            case "play": try audioEngine.play()
+            case "stop": audioEngine.stopPlayback()
+            case "startRecording": try audioEngine.startRecording(trackID: payload["trackID"] as? String ?? "1")
+            case "stopRecording": audioEngine.stopRecording()
+            case "trackVolume": audioEngine.setVolume(Float(payload["value"] as? Double ?? 1), trackID: payload["trackID"] as? String ?? "1")
+            case "trackPan": audioEngine.setPan(Float(payload["value"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
+            case "trackMute": audioEngine.setMuted(payload["muted"] as? Bool ?? false, trackID: payload["trackID"] as? String ?? "1")
+            case "masterVolume": audioEngine.setMasterVolume(Float(payload["value"] as? Double ?? 0.85))
+            default: break
+            }
+        } catch {
+            sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
         }
-        switch action {
-        case "saveProject": break
-        case "showProject": showScreen("project")
-        case "showTrackType": showScreen("trackType")
-        case "showInterface": showScreen("interface")
-        case "showSettings": showScreen("settings")
-        case "toggleMixer":
-            if currentScreen == "interface" { showScreen("mixer") }
-            else if currentScreen == "mixer" { showScreen("interface") }
-        default: break
-        }
+    }
+
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(.deny)
     }
 }
