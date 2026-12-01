@@ -27,8 +27,6 @@ try {
 
 let mixerState={tracks:{},aux:{},master:{}};
 try{const p=JSON.parse(localStorage.getItem('ecAudio29.project')||'{}');if(p.mixerState)mixerState=p.mixerState;}catch(_){}
-let audioCtx=null, master=null, panNodes={};
-function initAudio(){ if(!audioCtx){ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); master=audioCtx.createGain(); master.gain.value=0.8; master.connect(audioCtx.destination); } if(audioCtx.state==='suspended') audioCtx.resume(); }
 function renderMixer(){
   let html='';
   tracks.forEach(t=>{
