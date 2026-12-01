@@ -190,5 +190,83 @@ window.ecAudioRecordingLevel=function(level){
 .ms.i-on{background:#39ff88;color:#06150b;box-shadow:0 0 10px #39ff88}
 </style>
 
+
+<style>
+.ec-edit-menu{position:fixed;z-index:500;left:50%;top:50%;transform:translate(-50%,-50%);width:360px;background:#11131c;border:1px solid #596078;border-radius:14px;padding:16px;box-shadow:0 20px 80px #000d;color:white}
+.ec-edit-menu h3{margin-bottom:12px}.ec-edit-menu button,.ec-edit-menu select{background:#252a38;color:white;border:1px solid #454b60;border-radius:7px;padding:8px;margin:3px}
+.ec-edit-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:12px}
+.ec-pitch-wheel{width:170px;height:170px;border-radius:50%;margin:12px auto;background:conic-gradient(#ff304f,#ff9f0a,#f9ed32,#38e36b,#00d9ff,#4263ff,#a33bff,#ff3b9d,#ff304f);display:grid;place-items:center;position:relative;box-shadow:0 0 24px #8a39ff55}
+.ec-pitch-wheel:after{content:'';width:105px;height:105px;border-radius:50%;background:#151722;border:2px solid #fff4}
+.ec-pitch-value{position:absolute;z-index:2;font-size:25px;font-weight:800}
+.ec-region-selected{outline:2px solid #fff!important;box-shadow:0 0 0 3px #00e5ff77!important}
+.ec-loop-range{position:absolute;top:0;bottom:0;background:#00e5ff22;border-left:2px solid #00e5ff;border-right:2px solid #00e5ff;pointer-events:none;z-index:2}
+.ec-region-menu-label{color:#9eabc1;font-size:11px}
+#ecTransportExtras{display:inline-flex;align-items:center;gap:5px;margin-left:8px}
+#ecTransportExtras button,#ecTransportExtras input{background:#10141c;color:#fff;border:1px solid #596078;border-radius:5px;padding:5px;width:54px}
+#ecVstPanel{position:fixed;right:18px;top:72px;width:320px;max-height:70vh;overflow:auto;background:#11131c;border:1px solid #4a5268;padding:12px;border-radius:12px;z-index:450;display:none}
+</style>
+<div id="ecEditOverlay" style="display:none"></div>
+<div id="ecVstPanel"><b>Audio Units disponibles</b><p style="color:#aaa;font-size:11px;margin:8px 0">El host AU/VST todavía requiere integración nativa; esta lista no carga plugins externos.</p><div id="ecVstList"></div><button onclick="document.getElementById('ecVstPanel').style.display='none'">Cerrar</button></div>
+<script>
+(function(){
+ let selectedRegion=null,clipboard=null,loop=null,loopTimer=null,metroTimer=null,metroOn=false,bpm=120,beats=4,beatIndex=0;
+ const send=(a,p={})=>window.__ecAudioSend&&window.__ecAudioSend(a,p);
+ const lane=()=>selectedRegion?.closest('.lane');
+ const allRegions=()=>Array.from(document.querySelectorAll('.lane .region'));
+ function ensureRegionTools(){
+  const transport=document.querySelector('.lcd');
+  if(transport&&!document.getElementById('ecTransportExtras')){
+   const box=document.createElement('div');box.id='ecTransportExtras';box.innerHTML='<button id="ecMetro">Click</button><input id="ecBpm" type="number" min="40" max="300" value="120" title="BPM"><button id="ecTimeSig">4/4</button><button id="ecLoop">Loop</button><button id="ecPlugins">AU/VST</button>';
+   transport.parentElement.appendChild(box);
+   box.querySelector('#ecMetro').onclick=toggleMetro;
+   box.querySelector('#ecBpm').onchange=e=>{bpm=Math.max(40,Math.min(300,Number(e.target.value)||120));const v=document.getElementById('tempoValue');if(v)v.textContent=bpm;};
+   box.querySelector('#ecTimeSig').onclick=()=>{beats=beats===4?3:beats===3?6:4;box.querySelector('#ecTimeSig').textContent=beats+'/4';};
+   box.querySelector('#ecLoop').onclick=()=>{if(loop){loop=null;clearInterval(loopTimer);document.querySelector('.ec-loop-range')?.remove();}else if(!loop){loop={start:0,end:4};drawLoop();}};
+   box.querySelector('#ecPlugins').onclick=()=>{const p=document.getElementById('ecVstPanel');p.style.display=p.style.display==='block'?'none':'block';};
+  }
+  document.querySelectorAll('.ruler').forEach(r=>{
+   if(r.dataset.ecLoopBound)return;r.dataset.ecLoopBound='1';
+   let x=0,drag=false;
+   r.addEventListener('mousedown',e=>{if(e.detail===2)return;drag=true;x=e.offsetX;});
+   window.addEventListener('mouseup',e=>{if(!drag)return;drag=false;const rect=r.getBoundingClientRect(),end=Math.max(x+20,Math.min(rect.width,e.clientX-rect.left));loop={start:Math.min(x,end),end:Math.max(x,end)};drawLoop();});
+   r.addEventListener('dblclick',()=>{loop={start:0,end:r.clientWidth/4};drawLoop();});
+  });
+ }
+ function drawLoop(){document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());if(!loop)return;document.querySelectorAll('.lane').forEach(l=>{const d=document.createElement('div');d.className='ec-loop-range';d.style.left=loop.start+'px';d.style.width=(loop.end-loop.start)+'px';l.appendChild(d);});}
+ function toggleMetro(){metroOn=!metroOn;const b=document.getElementById('ecMetro');if(b)b.style.background=metroOn?'#00d9a0':'#10141c';clearInterval(metroTimer);if(metroOn){beatIndex=0;const tick=()=>{try{const C=window.AudioContext||window.webkitAudioContext;window.ecMetroCtx=window.ecMetroCtx||new C();const c=window.ecMetroCtx,o=c.createOscillator(),g=c.createGain();o.frequency.value=beatIndex%beats===0?1400:900;g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.15,c.currentTime+.004);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.045);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.05);}catch(_){}beatIndex++;};tick();metroTimer=setInterval(tick,60000/bpm);} }
+ function selectRegion(el){allRegions().forEach(r=>r.classList.remove('ec-region-selected'));selectedRegion=el;el.classList.add('ec-region-selected');}
+ function editor(){
+  if(!selectedRegion)return;
+  const overlay=document.getElementById('ecEditOverlay');overlay.style.display='block';
+  const current=Number(selectedRegion.dataset.pitch||0);
+  overlay.innerHTML='<div class="ec-edit-menu"><h3>Editor de pasaje</h3><div class="ec-region-menu-label">'+(selectedRegion.querySelector('small')?.textContent||selectedRegion.textContent||'Región seleccionada')+'</div><div class="ec-pitch-wheel" id="ecWheel"><span class="ec-pitch-value" id="ecPitchValue">'+(current>0?'+':'')+current+'</span></div><input id="ecPitch" type="range" min="-12" max="12" step="1" value="'+current+'" style="width:100%"><div style="text-align:center;color:#aaa;font-size:11px">Semitonos · −12 a +12</div><div class="ec-edit-actions"><button id="ecCut">Cortar</button><button id="ecCopy">Copiar</button><button id="ecPaste">Pegar</button><button id="ecSplit">Dividir</button><button id="ecDelete">Eliminar</button><button id="ecClose">Cerrar</button></div></div>';
+  const slider=overlay.querySelector('#ecPitch'),value=overlay.querySelector('#ecPitchValue'),wheel=overlay.querySelector('#ecWheel');
+  const apply=v=>{const n=Number(v);value.textContent=(n>0?'+':'')+n;wheel.style.transform='rotate('+(n*15)+'deg)';selectedRegion.dataset.pitch=String(n);send('trackPitch',{trackID:selectedRegion.closest('.track-head')?.dataset.trackId||'1',semitones:n});};
+  slider.oninput=()=>apply(slider.value);
+  wheel.onwheel=e=>{e.preventDefault();slider.value=String(Math.max(-12,Math.min(12,Number(slider.value)+(e.deltaY<0?1:-1))));apply(slider.value);};
+  overlay.querySelector('#ecClose').onclick=()=>overlay.style.display='none';
+  overlay.querySelector('#ecDelete').onclick=()=>{selectedRegion.remove();selectedRegion=null;overlay.style.display='none';};
+  overlay.querySelector('#ecCopy').onclick=()=>{clipboard=selectedRegion.cloneNode(true);overlay.style.display='none';};
+  overlay.querySelector('#ecCut').onclick=()=>{clipboard=selectedRegion.cloneNode(true);selectedRegion.remove();selectedRegion=null;overlay.style.display='none';};
+  overlay.querySelector('#ecPaste').onclick=()=>{if(!clipboard)return;const clone=clipboard.cloneNode(true);clone.style.left=(parseFloat(selectedRegion?.style.left||'0')+30)+'px';(lane()||document.querySelector('.lane'))?.appendChild(clone);overlay.style.display='none';};
+  overlay.querySelector('#ecSplit').onclick=()=>{const r=selectedRegion,half=parseFloat(r.style.width||'320')/2;if(half<20)return;const clone=r.cloneNode(true);r.style.width=half+'px';clone.style.left=(parseFloat(r.style.left||'0')+half)+'px';clone.style.width=half+'px';r.after(clone);overlay.style.display='none';};
+ }
+ document.addEventListener('click',e=>{const r=e.target.closest('.lane .region');if(r)selectRegion(r);});
+ document.addEventListener('dblclick',e=>{const r=e.target.closest('.lane .region');if(r){e.preventDefault();selectRegion(r);editor();}});
+ document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;
+  if(e.key==='Delete'||e.key==='Backspace'){if(selectedRegion){e.preventDefault();selectedRegion.remove();selectedRegion=null;}}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='c'&&selectedRegion){clipboard=selectedRegion.cloneNode(true);e.preventDefault();}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='x'&&selectedRegion){clipboard=selectedRegion.cloneNode(true);selectedRegion.remove();selectedRegion=null;e.preventDefault();}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='v'&&clipboard){const clone=clipboard.cloneNode(true);(lane()||document.querySelector('.lane'))?.appendChild(clone);e.preventDefault();}
+ });
+ const oldImport=window.ecAudioFileImported;
+ window.ecAudioFileImported=function(data){oldImport&&oldImport(data);setTimeout(()=>{const row=document.querySelector('.track-head[data-track-id="'+(data.trackID||'1')+'"]')||document.querySelector('.track-head');const l=row?.querySelector('.lane');if(l&&!l.querySelector('.region')){const r=document.createElement('div');r.className='region';r.style.left='80px';r.style.width='320px';r.innerHTML='<small>'+String(data.name||'Audio importado').replace(/[<>]/g,'')+'</small><div class="wave"></div>';l.appendChild(r);}},80);};
+ const recFinished=window.ecAudioRecordingFinished;
+ window.ecAudioRecordingFinished=function(data){recFinished&&recFinished(data);setTimeout(()=>{const l=document.querySelector('.track-head[data-track-id="'+(data.trackID||'1')+'"] .lane');if(l){let r=l.querySelector('.live-recording-region');if(r){r.classList.remove('live-recording-region');r.classList.add('region');const sm=r.querySelector('small');if(sm)sm.textContent=data.name||'Grabación';}}},40);};
+ ensureRegionTools();
+})();
+</script>
+
 </body>
 </html>
