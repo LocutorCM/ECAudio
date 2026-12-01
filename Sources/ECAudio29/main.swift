@@ -173,11 +173,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const name=firstTrack.querySelector('.th-name');if(name)name.textContent=setup.name||((setup.typeName||'Audio')+' 1');
                 const sub=firstTrack.querySelector('.th-sub');if(sub)sub.textContent=(setup.typeName||'Audio')+' • '+(setup.input||'Input 1')+' • '+(setup.format||'Mono');
                 const color=firstTrack.querySelector('.th-color');if(color&&setup.color)color.style.background=setup.color;
+                const icon=firstTrack.querySelector('.th-icon');if(icon&&setup.icon)icon.textContent=setup.icon;
               }
               const initialCount=Math.max(1,Math.min(64,Number(setup.count||project.trackCount||1)));
               ecSend('createTracks',{count:initialCount});
               if(typeof window.ecAddTrackFromMixer==='function'){
-                for(let id=2;id<=initialCount;id++)window.ecAddTrackFromMixer({id:String(id),name:(setup.typeName||'Audio')+' '+id,input:setup.input||('Input '+id),color:setup.color});
+                for(let id=2;id<=initialCount;id++)window.ecAddTrackFromMixer({id:String(id),name:(setup.typeName||'Audio')+' '+id,typeName:setup.typeName||'Audio',input:setup.input||('Input '+id),color:setup.color,icon:setup.icon});
               }
               if(setup.record){ecArmedTrack='1';const arm=firstTrack?.querySelector('.th-left .ms:nth-child(3)');arm?.classList.add('r-on');}
               if(setup.monitor)ecSend('inputMonitor',{enabled:true});
