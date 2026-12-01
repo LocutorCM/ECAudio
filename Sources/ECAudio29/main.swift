@@ -553,10 +553,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
         if let mixerState = project["mixerState"] as? [String: Any] { audioEngine.applyMixerState(mixerState) }
         let files = project["audioFiles"] as? [String: String] ?? [:]
+        let offsets = project["audioOffsets"] as? [String: Double] ?? [:]
         for (trackID, path) in files {
             let url = URL(fileURLWithPath: path)
             guard FileManager.default.fileExists(atPath: path) else { continue }
-            do { try audioEngine.importAudio(url: url, trackID: trackID) }
+            do { try audioEngine.importAudio(url: url, trackID: trackID, startSeconds: offsets[trackID] ?? 0) }
             catch { NSLog("Could not restore audio %@: %@", path, error.localizedDescription) }
         }
     }
@@ -593,6 +594,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 var files = project["audioFiles"] as? [String: String] ?? [:]
                 files[trackID] = url.path
                 project["audioFiles"] = files
+                var offsets = project["audioOffsets"] as? [String: Double] ?? [:]
+                offsets[trackID] = startSeconds
+                project["audioOffsets"] = offsets
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
                 self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds)])
             } catch {
