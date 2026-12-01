@@ -26,6 +26,7 @@ final class ECAudioEngine {
     private var masterMuted = false
     private var inputMonitoringEnabled = false
     var onRecordingFinished: ((String, String, String) -> Void)?
+    var onRecordingLevel: ((Float) -> Void)?
 
     init() {
         engine.mainMixerNode.outputVolume = 0.85
@@ -148,6 +149,13 @@ final class ECAudioEngine {
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
             guard let self, let output = self.recordingFile else { return }
             do { try output.write(from: buffer) } catch { NSLog("EC Audio recording write error: %@", error.localizedDescription) }
+            let samples = buffer.floatChannelData
+            if let channel = samples?.pointee, buffer.frameLength > 0 {
+                var sum: Float = 0
+                for index in 0..<Int(buffer.frameLength) { sum += channel[index] * channel[index] }
+                let rms = sqrt(sum / Float(buffer.frameLength))
+                self.onRecordingLevel?(min(1, rms * 4))
+            }
         }
         isRecording = true
     }
