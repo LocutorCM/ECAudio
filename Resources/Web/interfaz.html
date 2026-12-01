@@ -50,8 +50,8 @@ button{cursor:pointer;border:0}
 <div class="ins-title">Pista: Audio 1</div>
 <div class="ins-row"><span>Icono:</span><b class="cyan">〰️ 🎵</b></div><div class="ins-row"><span>Canal:</span><b>Audio 1</b></div><div class="ins-row"><span>Modo bloqueo:</span><b class="pink">Pre-fader</b></div><div class="ins-row"><span>Q-Referencia:</span><b class="cyan">▣</b></div><div class="ins-row"><span>Modo Flex:</span><b class="pink">No</b></div>
 <div class="channel-area">
-<div class="strip"><div style="font-size:11px">7 ⚙️</div><div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot">◎ Input 1</div><div class="slot dark">Audio FX</div><div class="slot dark">Sends</div><div class="slot">Sal estéreo</div><div class="slot dark">Grupo</div><div class="slot green">Read</div><div class="logic-knob"><div class="logic-knob-ring" id="pan1"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-knob-val" id="pan1Val">C</div><div class="fader-wrap"><div class="fader-track" id="fTrack1"><div class="fader-cap" id="fCap1"></div></div><div class="vu"><div class="vu-fill" id="vu1"></div></div></div><div class="ms-row"><button class="ms" id="m1" onclick="toggleMS('m1')">M</button><button class="ms s-on" id="s1" onclick="toggleMS('s1')">S</button></div><div style="font-size:10px">Audio 1</div></div>
-<div class="strip"><div style="font-size:11px">⚙️</div><div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot dark">Audio FX</div><div class="slot dark">Grupo</div><div class="slot green">Read</div><div class="logic-knob"><div class="logic-knob-ring" id="pan2"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#ff2d95"></div></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-knob-val" id="pan2Val">C</div><div class="fader-wrap"><div class="fader-track" id="fTrack2"><div class="fader-cap" id="fCap2"></div></div><div class="vu"><div class="vu-fill" id="vu2"></div></div></div><div class="ms-row"><button class="ms" id="m2" onclick="toggleMS('m2')">M</button><button class="ms">Bnc</button></div><div style="font-size:10px">Stereo Out</div></div>
+<div class="strip"><div style="font-size:11px">7 ⚙️</div><div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot">◎ Input 1</div><div class="slot dark">Audio FX</div><div class="slot dark">Sends</div><div class="slot">Sal estéreo</div><div class="slot dark">Grupo</div><button class="slot green" type="button" onclick="toggleAutomationRead('aux',this)">Read</button><div class="logic-knob"><div class="logic-knob-ring" id="pan1"><div class="logic-knob-line"></div><div class="logic-knob-center"></div></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-knob-val" id="pan1Val">C</div><div class="fader-wrap"><div class="fader-track" id="fTrack1"><div class="fader-cap" id="fCap1"></div></div><div class="vu"><div class="vu-fill" id="vu1"></div></div></div><div class="ms-row"><button class="ms" id="m1" onclick="toggleMS('m1')">M</button><button class="ms s-on" id="s1" onclick="toggleMS('s1')">S</button></div><div style="font-size:10px">Audio 1</div></div>
+<div class="strip"><div style="font-size:11px">⚙️</div><div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot dark">Audio FX</div><div class="slot dark">Grupo</div><button class="slot green" type="button" onclick="toggleAutomationRead('master',this)">Read</button><div class="logic-knob"><div class="logic-knob-ring" id="pan2"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#ff2d95"></div></div></div><div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div><div class="logic-knob-val" id="pan2Val">C</div><div class="fader-wrap"><div class="fader-track" id="fTrack2"><div class="fader-cap" id="fCap2"></div></div><div class="vu"><div class="vu-fill" id="vu2"></div></div></div><div class="ms-row"><button class="ms" id="m2" onclick="toggleMS('m2')">M</button><button class="ms">Bnc</button></div><div style="font-size:10px">Stereo Out</div></div>
 </div>
 </div>
 <div class="tracks">
@@ -345,7 +345,8 @@ window.ecAudioRecordingLevel=function(level){
  };
  document.addEventListener('click',e=>{
   if(!e.target.classList.contains('lane'))return;
-  const l=e.target,row=l.closest('.track-head'),id=String(row?.dataset.trackId||'1');
+  const l=e.target,row=l.closest('.track-head'),trackID=String(row?.dataset.trackId||'1');
+  const id=automationTracks.has('master')?'master':automationTracks.has('aux')?'aux':trackID;
   if(!automationTracks.has(id))return;
   const x=e.offsetX,db=Math.max(-60,Math.min(6,6-(e.offsetY/l.clientHeight)*66)),gain=Math.pow(10,db/20);
   const point=document.createElement('span');point.style.cssText='position:absolute;left:'+x+'px;top:'+e.offsetY+'px;width:9px;height:9px;border-radius:50%;background:#ffdf00;border:1px solid #fff;z-index:30';point.title=db.toFixed(1)+' dB';l.appendChild(point);
@@ -354,17 +355,24 @@ window.ecAudioRecordingLevel=function(level){
  });
  const lastAutomationValues=new Map();
  window.ecApplyAutomationAt=function(x){
-  document.querySelectorAll('.lane').forEach(l=>{
-   const id=String(l.closest('.track-head')?.dataset.trackId||'1');if(!automationTracks.has(id))return;
-   const pts=Array.from(l.querySelectorAll('span[data-gain]')).sort((a,b)=>parseFloat(a.style.left)-parseFloat(b.style.left));
-   if(!pts.length)return;
+  for(const id of automationTracks){
+   const laneId=(id==='master'||id==='aux')?'1':id;
+   const lane=document.querySelector('.track-head[data-track-id="'+laneId+'"] .lane');
+   if(!lane)continue;
+   const pts=Array.from(lane.querySelectorAll('span[data-gain]')).filter(p=>p.dataset.track===id).sort((a,b)=>parseFloat(a.style.left)-parseFloat(b.style.left));
+   if(!pts.length)continue;
    let left=pts[0],right=pts[pts.length-1];
    for(let i=0;i<pts.length;i++){const px=parseFloat(pts[i].style.left);if(px<=x)left=pts[i];if(px>=x){right=pts[i];break;}}
    const lx=parseFloat(left.style.left),rx=parseFloat(right.style.left),lv=Number(left.dataset.gain),rv=Number(right.dataset.gain);
    const mix=rx===lx?0:Math.max(0,Math.min(1,(x-lx)/(rx-lx))),gain=lv+(rv-lv)*mix;
    const previous=lastAutomationValues.get(id);
-   if(previous===undefined||Math.abs(previous-gain)>.002){send('trackVolume',{trackID:id,value:gain});lastAutomationValues.set(id,gain);}
-  });
+   if(previous===undefined||Math.abs(previous-gain)>.002){
+    if(id==='master')send('masterVolume',{value:gain});
+    else if(id==='aux')send('auxVolume',{value:gain});
+    else send('trackVolume',{trackID:id,value:gain});
+    lastAutomationValues.set(id,gain);
+   }
+  }
  };
 
  ensureRegionTools();
