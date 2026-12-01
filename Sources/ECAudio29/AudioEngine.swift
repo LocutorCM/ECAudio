@@ -6,7 +6,7 @@ final class ECAudioEngine {
         let player: AVAudioPlayerNode
         let mixer: AVAudioMixerNode
         let equalizer: AVAudioUnitEQ
-        let compressor: AVAudioUnitDynamicsProcessor
+        let compressor: AVAudioUnitEffect
         var file: AVAudioFile?
         var sourceURL: URL?
         var volume: Float
@@ -92,7 +92,6 @@ final class ECAudioEngine {
         filter.frequency = max(20, min(20_000, frequency))
         filter.gain = max(-24, min(24, gain))
         filter.filterType = .parametric
-        track.equalizer.bands[band] = filter
         tracks[trackID] = track
     }
 
@@ -142,13 +141,16 @@ final class ECAudioEngine {
         if let existing = tracks[id] { return existing }
         let player = AVAudioPlayerNode()
         let equalizer = AVAudioUnitEQ(numberOfBands: 3)
-        let compressor = AVAudioUnitDynamicsProcessor()
+        let dynamicsDescription = AudioComponentDescription(
+            componentType: kAudioUnitType_Effect,
+            componentSubType: kAudioUnitSubType_DynamicsProcessor,
+            componentManufacturer: kAudioUnitManufacturer_Apple,
+            componentFlags: 0,
+            componentFlagsMask: 0
+        )
+        let compressor = AVAudioUnitEffect(audioComponentDescription: dynamicsDescription)
         equalizer.bypass = true
         compressor.bypass = true
-        compressor.threshold = -18
-        compressor.headRoom = 5
-        compressor.attackTime = 0.01
-        compressor.releaseTime = 0.15
         let mixer = AVAudioMixerNode()
         engine.attach(player)
         engine.attach(equalizer)
