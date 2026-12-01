@@ -519,6 +519,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 if(l)l.style.height=left+'%';if(r)r.style.height=right+'%';
                 const mainL=document.getElementById('vu2');if(mainL)mainL.style.height=Math.max(left,right)+'%';
               };
+              window.ecAudioTrackLevel=function(data){
+                document.getElementById('mixerFrame')?.contentWindow?.postMessage({source:'ecMain',type:'trackLevel',payload:data},'*');
+              };
               const trackState=(id)=>{
                 const p=mixerProject();
                 if(id==='master')return p.mixerState.master||(p.mixerState.master={});
