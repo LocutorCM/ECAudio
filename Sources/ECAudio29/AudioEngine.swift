@@ -675,7 +675,7 @@ final class ECAudioEngine {
         let targetChannels = recordingChannels.lowercased().contains("mono") ? 1 : max(1, min(2, Int(format.channelCount)))
         let fileSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
-            AVSampleRateKey: format.sampleRate,
+            AVSampleRateKey: configuredSampleRate,
             AVNumberOfChannelsKey: max(1, targetChannels),
             AVLinearPCMBitDepthKey: bits,
             AVLinearPCMIsFloatKey: isFloat,
