@@ -105,7 +105,10 @@ final class ECAudioEngine {
         }
         try assignDevice(settings["outputDevice"] as? String, to: engine.outputNode)
         try assignDevice(settings["inputDevice"] as? String, to: engine.inputNode)
-        if (settings["inputDevice"] as? String) == "none" { inputMonitoringEnabled = false }
+        if (settings["inputDevice"] as? String) == "none" {
+            if inputMonitoringEnabled { engine.disconnectNodeOutput(engine.inputNode) }
+            inputMonitoringEnabled = false
+        }
         let frameSizes: [UInt32] = [32,64,128,256,512,1024,2048,4096]
         let index = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
         let selectedOutput = (settings["outputDevice"] as? String).flatMap { deviceID(for: $0) }
@@ -451,6 +454,9 @@ final class ECAudioEngine {
     }
 
     func setInputMonitoring(_ enabled: Bool) throws {
+        if enabled && (appliedSettings["inputDevice"] as? String) == "none" {
+            throw NSError(domain: "ECAudio", code: 13, userInfo: [NSLocalizedDescriptionKey: "Selecciona un dispositivo de entrada en Ajustes."])
+        }
         guard inputMonitoringEnabled != enabled else { return }
         try startEngineIfNeeded()
         let input = engine.inputNode
