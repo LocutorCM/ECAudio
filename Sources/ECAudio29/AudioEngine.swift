@@ -257,7 +257,8 @@ final class ECAudioEngine {
         tracks[trackID] = track
     }
 
-    func updateAudioRegion(trackID: String, regionID: String, startSeconds: Double, durationSeconds: Double) throws {
+    @discardableResult
+    func updateAudioRegion(trackID: String, regionID: String, startSeconds: Double, durationSeconds: Double) throws -> Double {
         guard var track = tracks[trackID], let clip = track.clips.first(where: { $0.id == regionID }) else {
             throw NSError(domain: "ECAudio", code: 65, userInfo: [NSLocalizedDescriptionKey: "No se encontró la región que intentas editar."])
         }
@@ -271,6 +272,7 @@ final class ECAudioEngine {
         clip.timelineStartSeconds = max(0, startSeconds)
         clip.frameCount = frameCount
         tracks[trackID] = track
+        return Double(frameCount) / rate
     }
 
     func splitAudioRegion(trackID: String, regionID: String, offsetSeconds: Double) throws -> [String] {
