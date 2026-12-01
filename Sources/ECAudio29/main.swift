@@ -577,6 +577,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
             case "getAudioDevices":
                 let devices = audioEngine.availableAudioDevices()
+            case "testAudio":
+                try audioEngine.testOutput()
                 if let data = try? JSONSerialization.data(withJSONObject: devices), let json = String(data: data, encoding: .utf8) {
                     sendToWeb("window.ecAudioDevicesLoaded", values: ["json": json])
                 }
