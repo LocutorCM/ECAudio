@@ -32,6 +32,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 self?.webView.evaluateJavaScript("window.ecAudioRecordingLevel && window.ecAudioRecordingLevel(\(level))", completionHandler: nil)
             }
         }
+        audioEngine.onOutputLevel = { [weak self] left, right in
+            DispatchQueue.main.async {
+                self?.sendToWeb("window.ecAudioOutputLevel", values: ["left": String(left), "right": String(right)])
+            }
+        }
         audioEngine.onRecordingFinished = { [weak self] path, name, trackID, duration in
             guard let self else { return }
             var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
