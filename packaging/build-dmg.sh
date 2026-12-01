@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Build reproducible para GitHub Actions en macOS Intel
 swift build -c release --arch x86_64
 BINARY="$(find .build -type f -path '*/release/ECAudio29' -print -quit)"
 if [[ -z "$BINARY" ]]; then
