@@ -462,7 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     select.appendChild(option);
                   });
                   if (selected && Array.from(select.options).some(o => o.value === selected)) select.value = selected;
-                  else if(select.options.length)select.selectedIndex=0;
+                  else if(select.options.length)select.selectedIndex=(id==='inputDevice'&&select.options.length>1)?1:0;
                 };
                 fill('outputDevice', devices.output || [], window.__ecAudioSettings.outputDevice || '');
                 fill('inputDevice', devices.input || [], window.__ecAudioSettings.inputDevice || '');
