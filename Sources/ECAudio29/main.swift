@@ -257,6 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               });
               const trackMonitor=projectTracks.some(config=>config.monitor)||!!setup.monitor||Object.values(project.mixerState?.tracks||{}).some(state=>state.monitor);
               ecSend('inputMonitor',{enabled:!!window.__ecAudioSettings?.monitor&&trackMonitor});
+              window.ecRestoreAutomation?.(project.automation||{});
               window.togglePlay=function(){
                 if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');if(ecRecordActive){ecSend('stopRecording');ecRecordActive=false;ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');window.ecSetRecordingState?.(false);}document.getElementById('btnPlay')?.classList.remove('on-play');return;}
                 const selectedLoop=window.ecGetLoopRange?.();
