@@ -97,7 +97,7 @@ function toggleSwitch(id){
 }
 function setTab(el,tab){
  document.querySelectorAll('.tabs .tab').forEach(t=>t.classList.toggle('active',t===el));
- const groups={general:[0,3],audio:[0,1,2,3,4],avanzado:[3,4],atajos:[],midi:[]};
+ const groups={general:[0,3],audio:[0,1,2,3,4],avanzado:[3,4],atajos:[]};
  const visible=groups[tab]??groups.audio;
  cards().forEach((card,i)=>card.style.display=visible.includes(i)?'block':'none');
 }
@@ -105,8 +105,7 @@ function setSide(el){
  document.querySelectorAll('.side-item').forEach(t=>t.classList.toggle('active',t===el));
  const label=el.textContent.toLowerCase();
  let tab='audio';
- if(label.includes('midi'))tab='midi';
- else if(label.includes('rendimiento')||label.includes('mezcla'))tab='avanzado';
+ if(label.includes('rendimiento')||label.includes('mezcla'))tab='avanzado';
  else if(label.includes('teclado'))tab='atajos';
  else if(label.includes('proyecto')||label.includes('bibliotecas')||label.includes('acerca'))tab='general';
  const target=document.querySelector('.tabs .tab[onclick*="'+tab+'"]');
