@@ -193,11 +193,13 @@ function toggleSend(trackID,button){
   sendAudio('trackSendLevel',{trackID:String(trackID),value:enabled?0.35:0});persistMixerState();
 }
 function toggleInputMonitor(trackID,button){
-  const enabled=!button.classList.contains('i-on');
-  button.classList.toggle('i-on',enabled);
-  const anyEnabled=Array.from(document.querySelectorAll('.channel[data-type="audio"] .i-on')).length>0;
-  mixerState.tracks[String(trackID)]=mixerState.tracks[String(trackID)]||{};mixerState.tracks[String(trackID)].monitor=enabled;
+  const id=String(trackID);
+  mixerState.tracks[id]=mixerState.tracks[id]||{};
+  const enabled=!mixerState.tracks[id].monitor;
+  mixerState.tracks[id].monitor=enabled;
   const globalMonitor=window.parent?.__ecAudioSettings?.monitor!==false;
+  button.classList.toggle('i-on',enabled&&globalMonitor);
+  const anyEnabled=Object.values(mixerState.tracks).some(state=>!!state.monitor);
   sendAudio('inputMonitor',{enabled:anyEnabled&&globalMonitor});persistMixerState();
 }
 function toggleTrackEQ(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);mixerState.tracks[String(trackID)]=mixerState.tracks[String(trackID)]||{};mixerState.tracks[String(trackID)].eq=enabled;sendAudio('trackEQ',{trackID:String(trackID),enabled});persistMixerState();}
