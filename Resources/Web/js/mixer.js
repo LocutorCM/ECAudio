@@ -96,10 +96,10 @@ function makeLogicKnob(id,valId,trackId){
     let txt = val===0 ? 'C' : (val<0 ? Math.round(Math.abs(val))+'L' : Math.round(val)+'R');
     document.getElementById(valId).textContent=txt;
     document.getElementById(valId).style.color = val===0 ? '#00e5ff' : (val<0 ? '#00e5ff' : '#ff2d95');
-    if(trackId==='master') sendAudio('masterPan',{value:val/100}); else if(trackId!=='aux') sendAudio('trackPan',{trackID:String(trackId),value:val/100});
+    if(trackId==='master') sendAudio('masterPan',{value:val/100}); else if(trackId==='aux') sendAudio('auxPan',{value:val/100}); else sendAudio('trackPan',{trackID:String(trackId),value:val/100});
   });
   window.addEventListener('mouseup',()=>dragging=false);
-  el.addEventListener('dblclick',()=>{ val=0; el.style.transform=`rotate(0deg)`; document.getElementById(valId).textContent='C'; document.getElementById(valId).style.color='#00e5ff'; if(trackId==='master')sendAudio('masterPan',{value:0});else if(trackId!=='aux')sendAudio('trackPan',{trackID:String(trackId),value:0}); });
+  el.addEventListener('dblclick',()=>{ val=0; el.style.transform=`rotate(0deg)`; document.getElementById(valId).textContent='C'; document.getElementById(valId).style.color='#00e5ff'; if(trackId==='master')sendAudio('masterPan',{value:0});else if(trackId==='aux')sendAudio('auxPan',{value:0});else sendAudio('trackPan',{trackID:String(trackId),value:0}); });
 }
 function makeFader(capId,trackId,channelID){let cap=document.getElementById(capId),track=document.getElementById(trackId),drag=false;if(!cap||!track)return;cap.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});window.addEventListener('mousemove',e=>{if(!drag)return;let r=track.getBoundingClientRect();let y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));cap.style.top=y+'px';let gain=1.5*(1-y/(r.height-33));if(channelID==='master')sendAudio('masterVolume',{value:gain});else if(channelID==='aux')sendAudio('auxVolume',{value:gain});else sendAudio('trackVolume',{trackID:String(channelID),value:gain});});window.addEventListener('mouseup',()=>drag=false);}
 const muteState = {};
