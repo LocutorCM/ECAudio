@@ -367,6 +367,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "importAudio": chooseAudioFile(trackID: payload["trackID"] as? String ?? "1")
             case "play": try audioEngine.play()
             case "stop": audioEngine.stopPlayback()
+            case "inputMonitor": try audioEngine.setInputMonitoring(payload["enabled"] as? Bool ?? false)
             case "startRecording": try audioEngine.startRecording(trackID: payload["trackID"] as? String ?? "1")
             case "stopRecording": audioEngine.stopRecording()
             case "trackVolume": audioEngine.setVolume(Float(payload["value"] as? Double ?? 1), trackID: payload["trackID"] as? String ?? "1")
