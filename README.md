@@ -53,11 +53,24 @@ Se preserva el código HTML/CSS/JavaScript recibido. Algunas acciones de la inte
 9. El Mixer puede activar/desactivar el EQ de tres bandas y el procesador Dynamics/compresor por pista.
 10. Las rutas de audio importadas y grabadas se guardan en las preferencias locales y se intentan restaurar al volver a abrir la app.
 
-## Alcance actual y límites
+## Funciones nuevas en desarrollo
 
-Esta versión es una primera base DAW funcional, no un reemplazo completo de Logic Pro. La reproducción mezcla las pistas importadas desde el inicio; el cursor visual todavía no hace seek ni edición de regiones. No están implementados todavía el editor de formas de onda/regiones, cortar/mover/duplicar clips, automatización, MIDI/instrumentos virtuales, buses Aux reales, cadena de plugins completa, exportación/bounce ni un sistema de proyectos portable con todos los archivos y ajustes. Los parámetros avanzados de EQ/compresor y los dispositivos/búfer todavía necesitan una interfaz y configuración dedicada.
+- Editor visual de regiones: selección con clic, menú de doble clic, Delete, cortar, copiar, pegar y dividir visualmente.
+- Control de tono nativo por pista mediante AVAudioUnitTimePitch, de -12 a +12 semitonos.
+- Selección de loop en la regla y reproducción repetida de ese segmento mediante AVAudioPlayerNode.
+- Metrónomo audible basado en BPM, con selección básica de compás 3/4, 4/4 y 6/4.
+- Navegador de efectos Audio Unit del sistema, agrupado por identificador de fabricante, con inserción de AU en la cadena de la pista.
+- Puntos básicos de automatización de volumen por pista.
 
-La creación de pistas adicionales desde la interfaz crea canales visuales y los controles nativos crean su canal de audio al usarlos. Las pistas se pueden importar y grabar por ID desde el Mixer.
+## Limitaciones importantes
+
+Esta compilación **no es todavía un DAW completo ni una réplica funcional de Logic Pro**. Las operaciones de cortar, copiar, pegar, dividir y eliminar modifican actualmente las regiones visuales, pero todavía no reconstruyen ni recortan los archivos PCM originales. La transposición se aplica a la pista completa, no de manera independiente a cada región. El loop se programa en el motor, pero la selección está basada en la escala visual de la regla y necesita pruebas de sincronía con archivos de diferentes duraciones. El metrónomo usa un reloj propio del navegador y todavía no está bloqueado al reloj de transporte del motor nativo.
+
+El navegador carga **Audio Units (AU)** del sistema. No carga VST2 ni VST3: para eso hace falta integrar un host compatible, por ejemplo JUCE, y gestionar ventanas de interfaz, escaneo, arquitectura Intel/Apple Silicon y validación de plugins. El navegador actual no ofrece todavía la ventana de edición gráfica de cada plugin.
+
+No están implementados todavía el ruteo real de entradas y salidas por dispositivo/canal, buses y envíos AUX con ganancia, grupos de pistas, automatización completa con curvas/interpolación y lanes por parámetro, edición de audio no destructiva por regiones, exportación/bounce ni un formato de proyecto portable con todos los recursos. La automatización actual permite colocar puntos de volumen y aplicar el último punto anterior al cursor; no es todavía automatización interpolada al estilo Logic.
+
+Las nuevas funciones requieren pruebas manuales en macOS con archivos de audio y una interfaz real. La compilación correcta valida la compilación del código, no la precisión de sincronización ni el comportamiento de todos los plugins instalados.
 
 ## Validación
 
