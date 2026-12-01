@@ -198,6 +198,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     copy.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
                     const title = copy.querySelector('.th-name'); if (title) title.textContent = 'Audio ' + ecTrackCount;
                     const subtitle = copy.querySelector('.th-sub'); if (subtitle) subtitle.textContent = 'Audio • Input ' + ecTrackCount;
+                    const buttonRow = copy.querySelector('.th-left > div:nth-child(3) > div');
+                    if (buttonRow) {
+                      const importButton=document.createElement('button');importButton.className='ms';importButton.type='button';importButton.textContent='＋';importButton.title='Importar audio en Audio '+newTrackID;
+                      importButton.onclick=()=>ecSend('importAudio',{trackID:newTrackID});buttonRow.append(importButton);
+                    }
                     const buttons = copy.querySelectorAll('.th-left button');
                     buttons.forEach((button,index) => {
                       button.onclick = () => {
@@ -255,6 +260,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   const r=masterSlider.getBoundingClientRect(),x=Math.max(0,Math.min(r.width-18,e.clientX-r.left));
                   masterKnob.style.left=x+'px';masterKnob.style.right='auto';ecSend('masterVolume',{value:1.5*x/(r.width-18)});
                 });
+              }
+              const wireTrackControl = (id, action, min, max, scale) => {
+                const el=document.getElementById(id); if(!el)return;
+                let dragging=false,startY=0,startValue=0,value=0;
+                el.addEventListener('mousedown',e=>{dragging=true;startY=e.clientY;startValue=value;e.preventDefault();});
+                window.addEventListener('mouseup',()=>dragging=false);
+                window.addEventListener('mousemove',e=>{
+                  if(!dragging)return;
+                  value=Math.max(min,Math.min(max,startValue+(startY-e.clientY)*scale));
+                  el.style.transform='rotate('+(value*1.35)+'deg)';
+                  const normalized=action==='trackPan'?value/100:Math.pow(10,((value/100)*6)/20);
+                  ecSend(action,{trackID:'1',value:normalized});
+                });
+                el.addEventListener('dblclick',()=>{value=0;el.style.transform='rotate(0deg)';ecSend(action,{trackID:'1',value:action==='trackPan'?0:1});});
+              };
+              wireTrackControl('pan1','trackPan',-100,100,0.8);
+              wireTrackControl('thPan','trackPan',-100,100,0.8);
+              wireTrackControl('thVol','trackVolume',-100,100,0.8);
+              const firstTrackButtons=document.querySelector('.th-left > div:nth-child(3) > div');
+              if(firstTrackButtons){
+                const importOne=document.createElement('button');importOne.className='ms';importOne.type='button';importOne.textContent='＋';importOne.title='Importar audio en Audio 1';
+                importOne.onclick=()=>ecSend('importAudio',{trackID:'1'});firstTrackButtons.append(importOne);
               }
             """
         case "mixer":
