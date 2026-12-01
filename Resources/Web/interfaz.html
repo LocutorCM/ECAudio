@@ -301,17 +301,22 @@ window.ecAudioRecordingLevel=function(level){
  const recFinished=window.ecAudioRecordingFinished;
  window.ecAudioRecordingFinished=function(data){recFinished&&recFinished(data);setTimeout(()=>{const l=document.querySelector('.track-head[data-track-id="'+(data.trackID||'1')+'"] .lane');if(l){let r=l.querySelector('.live-recording-region');if(r){r.classList.remove('live-recording-region');r.classList.add('region');const sm=r.querySelector('small');if(sm)sm.textContent=data.name||'Grabación';}}},40);};
 
- let automationMode=false;
- const toolbar=document.querySelector('.tracks-toolbar > div');
- if(toolbar){const b=document.createElement('button');b.className='tool';b.style.width='auto';b.style.padding='0 8px';b.textContent='Automatización';b.onclick=()=>{automationMode=!automationMode;b.style.background=automationMode?'#00e5ff':'#fff';};toolbar.appendChild(b);}
+ const automationTracks=new Set();
+ window.ecToggleAutomation=function(trackID){
+  const id=String(trackID||'1');
+  if(automationTracks.has(id)){automationTracks.delete(id);return false;}
+  automationTracks.add(id);return true;
+ };
  document.addEventListener('click',e=>{
-  if(!automationMode||!e.target.classList.contains('lane'))return;
-  const l=e.target,row=l.closest('.track-head'),id=row?.dataset.trackId||'1',x=e.offsetX,db=Math.max(-60,Math.min(6,6-(e.offsetY/l.clientHeight)*66)),gain=Math.pow(10,db/20);
+  if(!e.target.classList.contains('lane'))return;
+  const l=e.target,row=l.closest('.track-head'),id=String(row?.dataset.trackId||'1');
+  if(!automationTracks.has(id))return;
+  const x=e.offsetX,db=Math.max(-60,Math.min(6,6-(e.offsetY/l.clientHeight)*66)),gain=Math.pow(10,db/20);
   const point=document.createElement('span');point.style.cssText='position:absolute;left:'+x+'px;top:'+e.offsetY+'px;width:9px;height:9px;border-radius:50%;background:#ffdf00;border:1px solid #fff;z-index:30';point.title=db.toFixed(1)+' dB';l.appendChild(point);
   const line=document.createElement('div');line.style.cssText='position:absolute;left:0;right:0;top:'+e.offsetY+'px;border-top:1px dashed #ffdf00;opacity:.7;pointer-events:none';l.appendChild(line);
   point.dataset.gain=String(gain);point.dataset.track=id;
  });
- window.ecApplyAutomationAt=function(x){document.querySelectorAll('.lane').forEach(l=>{const pts=Array.from(l.querySelectorAll('span[data-gain]')).filter(p=>parseFloat(p.style.left)<=x).sort((a,b)=>parseFloat(b.style.left)-parseFloat(a.style.left));if(pts[0])send('trackVolume',{trackID:pts[0].dataset.track,value:Number(pts[0].dataset.gain)});});};
+ window.ecApplyAutomationAt=function(x){document.querySelectorAll('.lane').forEach(l=>{const pts=Array.from(l.querySelectorAll('span[data-gain]')).filter(p=>automationTracks.has(String(p.dataset.track))&&parseFloat(p.style.left)<=x).sort((a,b)=>parseFloat(b.style.left)-parseFloat(a.style.left));if(pts[0])send('trackVolume',{trackID:pts[0].dataset.track,value:Number(pts[0].dataset.gain)});});};
 
  ensureRegionTools();
 })();
