@@ -659,6 +659,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     showScreen("interface")
                 }
             case "importAudio": chooseAudioFile(trackID: payload["trackID"] as? String ?? "1", startSeconds: payload["startSeconds"] as? Double ?? 0)
+            case "importAudioFromPath":
+                let trackID = payload["trackID"] as? String ?? "1"
+                let path = payload["path"] as? String ?? ""
+                let startSeconds = max(0,payload["startSeconds"] as? Double ?? 0)
+                let url = URL(fileURLWithPath: path)
+                guard FileManager.default.fileExists(atPath: path) else {
+                    throw NSError(domain: "ECAudio", code: 16, userInfo: [NSLocalizedDescriptionKey: "El archivo de audio copiado ya no está disponible."])
+                }
+                try audioEngine.importAudio(url: url, trackID: trackID, startSeconds: startSeconds)
+                let file = try AVAudioFile(forReading: url)
+                var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+                var files = project["audioFiles"] as? [String: String] ?? [:]; files[trackID] = path; project["audioFiles"] = files
+                var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets[trackID] = startSeconds; project["audioOffsets"] = offsets
+                UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+                let duration = Double(file.length)/file.processingFormat.sampleRate
+                sendToWeb("window.ecAudioFileImported", values: ["path":path,"name":url.lastPathComponent,"trackID":trackID,"duration":String(duration),"startSeconds":String(startSeconds)])
+            case "removeTrackAudio":
+                let trackID = payload["trackID"] as? String ?? "1"
+                audioEngine.removeTrackAudio(trackID: trackID)
+                var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+                var files = project["audioFiles"] as? [String: String] ?? [:]; files.removeValue(forKey: trackID); project["audioFiles"] = files
+                var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets.removeValue(forKey: trackID); project["audioOffsets"] = offsets
+                UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
             case "play": try audioEngine.play(fromSeconds: payload["startSeconds"] as? Double ?? 0)
             case "seek":
                 let seconds = max(0, payload["seconds"] as? Double ?? 0)
