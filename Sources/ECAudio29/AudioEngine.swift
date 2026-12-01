@@ -643,7 +643,7 @@ final class ECAudioEngine {
                 let manuallyMuted = trackStates[id]?["muted"] as? Bool ?? tracks[id]?.isMuted ?? false
                 setMuted(manuallyMuted || solo == "aux" || id != solo, trackID: id)
             }
-            let auxManuallyMuted = aux["muted"] as? Bool ?? false
+            let auxManuallyMuted = (state["aux"] as? [String: Any])?["muted"] as? Bool ?? false
             setAuxMuted(auxManuallyMuted || solo != "aux")
         }
     }
