@@ -116,5 +116,46 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
 })();
 </script>
 
+
+<script>
+(function(){
+ const send=(action,payload={})=>window.__ecAudioSend&&window.__ecAudioSend(action,payload);
+ const trackRows=()=>Array.from(document.querySelectorAll('.track-head'));
+ const selected=()=>document.querySelector('.track-head.selected-track')||trackRows()[0];
+ function wireRow(row,id){
+   row.dataset.trackId=id;
+   const buttons=row.querySelectorAll('.th-left .ms');
+   if(buttons[0]){buttons[0].onclick=()=>{buttons[0].classList.toggle('m-on');send('trackMute',{trackID:id,muted:buttons[0].classList.contains('m-on')});};buttons[0].title='Mute (M)';}
+   if(buttons[1]){buttons[1].onclick=()=>{const on=!buttons[1].classList.contains('s-on');document.querySelectorAll('.track-head .th-left .ms:nth-child(2)').forEach((b,i)=>{b.classList.toggle('s-on',on&&trackRows()[i]===row);});trackRows().forEach((r,i)=>{const tid=r.dataset.trackId||String(i+1);const mute=on&&r!==row;const mb=r.querySelector('.th-left .ms');if(mb)mb.classList.toggle('m-on',mute);send('trackMute',{trackID:tid,muted:mute});});};buttons[1].title='Solo (S)';}
+   if(buttons[2]){buttons[2].onclick=()=>{trackRows().forEach(r=>r.querySelectorAll('.th-left .ms')[2]?.classList.remove('r-on'));buttons[2].classList.add('r-on');window.ecArmedTrack=id;};buttons[2].title='Armar grabación (R)';}
+   if(buttons[3]){buttons[3].onclick=()=>{buttons[3].classList.toggle('i-on');send('inputMonitor',{enabled:buttons[3].classList.contains('i-on')});};buttons[3].title='Monitorizar entrada (I)';}
+   row.addEventListener('mousedown',e=>{if(!e.target.closest('button')){trackRows().forEach(r=>r.classList.remove('selected-track'));row.classList.add('selected-track');window.ecSelectedTrack=id;document.getElementById('mixerFrame')?.contentWindow.postMessage({source:'ecMain',type:'selectTrack',payload:{trackID:id}},'*');}});
+ }
+ window.ecAddTrackFromMixer=function(track){
+   if(document.querySelector('.track-head[data-track-id="'+track.id+'"]'))return;
+   const base=document.querySelector('.track-head');if(!base)return;
+   const row=base.cloneNode(true);row.dataset.trackId=String(track.id);
+   row.querySelector('.th-name').textContent=track.name;
+   row.querySelector('.th-sub').textContent='Audio • '+(track.input||('Input '+track.id));
+   const lane=row.querySelector('.lane');if(lane){lane.id='lane-'+track.id;lane.querySelectorAll('.region').forEach(n=>n.remove());}
+   row.querySelectorAll('[id]').forEach(n=>{if(n.id!=='lane-'+track.id)n.removeAttribute('id');});
+   const empty=document.querySelector('.empty-area');document.querySelector('.tracks').insertBefore(row,empty);
+   wireRow(row,String(track.id));
+ };
+ trackRows().forEach((r,i)=>wireRow(r,r.dataset.trackId||String(i+1)));
+ const add=document.querySelector('.empty-area button');
+ if(add){add.textContent='+ Nueva pista de audio';add.onclick=()=>{const count=trackRows().length+1;document.getElementById('mixerFrame')?.contentWindow.postMessage({source:'ecMain',type:'addTrack'},'*');};}
+ document.addEventListener('keydown',e=>{
+   if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
+   const row=selected(),id=row?.dataset.trackId||'1',key=e.key.toLowerCase();
+   if(key==='m'){e.preventDefault();row?.querySelectorAll('.th-left .ms')[0]?.click();}
+   if(key==='s'){e.preventDefault();row?.querySelectorAll('.th-left .ms')[1]?.click();}
+   if(key==='r'){e.preventDefault();row?.querySelectorAll('.th-left .ms')[2]?.click();}
+   if(key==='i'||key==='l'){e.preventDefault();row?.querySelectorAll('.th-left .ms')[3]?.click();}
+ });
+ window.ecSelectTrack=id=>{const row=document.querySelector('.track-head[data-track-id="'+id+'"]');if(row){trackRows().forEach(r=>r.classList.remove('selected-track'));row.classList.add('selected-track');}};
+})();
+</script>
+
 </body>
 </html>
