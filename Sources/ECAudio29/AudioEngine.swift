@@ -119,15 +119,18 @@ final class ECAudioEngine {
         let frameSizes: [UInt32] = [32,64,128,256,512,1024,2048,4096]
         let selectedIndex = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
         let index = (settings["swLowLat"] as? Bool ?? false) ? min(selectedIndex, 1) : selectedIndex
-        let selectedOutput = (settings["outputDevice"] as? String).flatMap { deviceID(for: $0) }
-        if let selectedOutput {
+        let selectedDevices = [
+            (settings["outputDevice"] as? String).flatMap { deviceID(for: $0) },
+            (settings["inputDevice"] as? String).flatMap { deviceID(for: $0) }
+        ].compactMap { $0 }
+        for device in Set(selectedDevices) {
             var bufferAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyBufferFrameSize, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
             var frames = frameSizes[index]
-            _ = AudioObjectSetPropertyData(selectedOutput, &bufferAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &frames)
+            _ = AudioObjectSetPropertyData(device, &bufferAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &frames)
             if let sampleRate = settings["sampleRate"] as? Double {
                 var rateAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
                 var rate = sampleRate
-                _ = AudioObjectSetPropertyData(selectedOutput, &rateAddress, 0, nil, UInt32(MemoryLayout<Double>.size), &rate)
+                _ = AudioObjectSetPropertyData(device, &rateAddress, 0, nil, UInt32(MemoryLayout<Double>.size), &rate)
             }
         }
         if wasRunning { try engine.start() }
