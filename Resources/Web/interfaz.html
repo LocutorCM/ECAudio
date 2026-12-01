@@ -374,13 +374,17 @@ window.ecAudioRecordingLevel=function(level){
  function removeAudioRegion(region){
   if(!region)return;
   const id=String(region.closest('.track-head')?.dataset.trackId||'1');
-  region.closest('.lane')?.querySelectorAll('.region').forEach(item=>item.remove());
-  const project=window.__ecAudioProject||{};
-  ['audioMeta','audioFiles','audioOffsets'].forEach(key=>{if(project[key])delete project[key][id];});
-  window.__ecAudioProject=project;
-  try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
-  send('removeTrackAudio',{trackID:id});
+  const lane=region.closest('.lane');
+  region.remove();
   selectedRegion=null;
+  const hasRemainingRegions=!!lane?.querySelector('.region');
+  if(!hasRemainingRegions){
+   const project=window.__ecAudioProject||{};
+   ['audioMeta','audioFiles','audioOffsets'].forEach(key=>{if(project[key])delete project[key][id];});
+   window.__ecAudioProject=project;
+   try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
+   send('removeTrackAudio',{trackID:id});
+  }
  }
  function pasteAudioRegion(){
   if(!clipboard)return;
