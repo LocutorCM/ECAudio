@@ -17,7 +17,7 @@
 <div class="tab active" onclick="setTab(this,'audio')">Audio</div>
 
 <div class="tab" onclick="setTab(this,'avanzado')">Avanzado</div>
-<div class="tab" onclick="setTab(this,'atajos')">Atajos</div>
+
 </div>
 <div class="main">
 <div class="sidebar">
@@ -26,7 +26,7 @@
 
 <div class="side-item" onclick="setSide(this)">🎛️ Mezcla</div>
 <div class="side-item" onclick="setSide(this)">💾 Proyecto</div>
-<div class="side-item" onclick="setSide(this)">⌨️ Teclado</div>
+
 <div class="side-label">Sistema</div>
 <div class="side-item" onclick="setSide(this)">💻 Rendimiento</div>
 <div class="side-item" onclick="setSide(this)">📁 Bibliotecas</div>
@@ -43,7 +43,7 @@
 <div class="row"><div><label>Dispositivo de salida</label><span class="hint">Donde suena el audio</span></div><select id="outputDevice" onchange="updateInfo()"><option>Altavoces MacBook Pro</option><option>AirPods Pro</option><option>Interfaz Focusrite Scarlett 2i2</option><option>Interfaz Universal Audio Apollo</option><option>Monitor HDMI</option></select></div>
 <div class="row"><div><label>Dispositivo de entrada</label><span class="hint">Donde entra tu mic / guitarra</span></div><select id="inputDevice" onchange="updateInfo()"><option>Micrófono MacBook Pro</option><option>Focusrite Scarlett 2i2 - Input 1</option><option>Focusrite Scarlett 2i2 - Input 2</option><option>USB Mic</option><option>Sin entrada</option></select></div>
 <div class="row"><div><label>Controlador</label><span class="hint">Core Audio es el de Logic en Mac</span></div><select><option>Core Audio</option><option>ASIO</option><option>WASAPI</option></select></div>
-<div class="row"><div><label>Modo de monitoreo</label><span class="hint">Escucharte mientras grabas</span></div><div style="display:flex;align-items:center;gap:8px"><span style="font-size:11px;color:#888">Directo</span><div class="switch on" id="swMonitor" onclick="toggleSwitch('swMonitor')"></div><span style="font-size:11px">Software</span></div></div>
+<div class="row"><div><label>Monitoreo de entrada</label><span class="hint">Escucharte mientras grabas</span></div><div class="switch on" id="swMonitor" onclick="toggleSwitch('swMonitor')"></div></div>
 </div>
 <!-- BUFFER - LO QUE PEDISTE -->
 <div class="card">
@@ -85,8 +85,7 @@
 <div class="card">
 <h3>Procesamiento y Rendimiento</h3>
 <p>Cómo usa Logic tu computadora.</p>
-<div class="row"><div><label>Procesamiento multihilo</label><span class="hint">Usa todos los núcleos</span></div><select><option>Automático</option><option>2 núcleos</option><option>4 núcleos</option><option>8 núcleos</option></select></div>
-<div class="row"><div><label>Modo de baja latencia</label><span class="hint">Apaga plugins pesados al grabar</span></div><div class="switch on" id="swLowLat" onclick="toggleSwitch('swLowLat')"></div></div>
+
 <div class="row"><div><label>Motor de audio de alta precisión</label><span class="hint">Más calidad, más CPU</span></div><div class="switch" id="swPrecision" onclick="toggleSwitch('swPrecision')"></div></div>
 <div class="row"><div><label>Normalizar al exportar</label><span class="hint">Sube el volumen al exportar</span></div><div class="switch" id="swNorm" onclick="toggleSwitch('swNorm')"></div></div>
 <div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:11px;color:#888"><span>Uso de CPU</span><span id="cpuBarLabel">18%</span></div><div class="cpu-bar"><div class="cpu-fill" id="cpuBar"></div></div><div class="meter-row"><div class="meter"><div id="meterL"></div></div><div class="meter"><div id="meterR" style="background:#ff2d95"></div></div></div><div style="font-size:11px;color:#888;margin-top:6px">Medidor L / R - Pulsa "Probar Audio" para verlo moverse</div></div>
@@ -97,7 +96,7 @@
 <div class="row"><div><label>Metrónomo activado</label></div><div class="switch on" id="swMetro" onclick="toggleSwitch('swMetro')"></div></div>
 <div class="row"><div><label>Volumen metrónomo</label></div><input max="100" min="0" oninput="document.getElementById('metroVal').textContent=this.value+'%'" type="range" value="70"/><span id="metroVal" style="min-width:40px;text-align:right">70%</span></div>
 <div class="row"><div><label>Cuenta atrás</label></div><select><option>1 compás</option><option>2 compases</option><option>Sin cuenta atrás</option></select></div>
-<div class="row"><div><label>Grabar en modo Punch</label></div><div class="switch" id="swPunch" onclick="toggleSwitch('swPunch')"></div></div>
+
 </div>
 <div style="text-align:center;padding:8px 0 20px;color:#888;font-size:11.5px">EC Audio 29 • Ajustes independientes • Los cambios se guardan automáticamente</div>
 </div>
