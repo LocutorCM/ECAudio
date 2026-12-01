@@ -630,6 +630,14 @@ final class ECAudioEngine {
         tracks[trackID] = track
     }
 
+    func requestPluginViewController(trackID: String, index: Int, completion: @escaping (NSViewController?) -> Void) {
+        guard let track = tracks[trackID], track.plugins.indices.contains(index) else {
+            completion(nil)
+            return
+        }
+        track.plugins[index].unit.auAudioUnit.requestViewController(completionHandler: completion)
+    }
+
     func pluginParameters(trackID: String, index: Int) -> [[String: Any]] {
         guard let track = tracks[trackID], track.plugins.indices.contains(index),
               let tree = track.plugins[index].unit.auAudioUnit.parameterTree else { return [] }
