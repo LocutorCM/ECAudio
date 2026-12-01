@@ -154,6 +154,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const projectTempo = Math.max(40,Math.min(300,Number(window.__ecAudioProject?.tempo)||120));
               const bpmControl = document.getElementById('ecBpm');
               if (bpmControl) { bpmControl.value=String(projectTempo); bpmControl.dispatchEvent(new Event('change',{bubbles:true})); }
+              window.toggleLoop = function() { document.getElementById('ecLoop')?.click(); };
+              const cycleButton = document.querySelector('.transport .tbtn:last-of-type');
+              if (cycleButton) cycleButton.onclick = window.toggleLoop;
               window.togglePlay = function() {
                 ecPlaying = !ecPlaying;
                 document.getElementById('btnPlay')?.classList.toggle('on-play', ecPlaying);
