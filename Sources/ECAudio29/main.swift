@@ -383,6 +383,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "inputMonitor": try audioEngine.setInputMonitoring(payload["enabled"] as? Bool ?? false)
             case "startRecording": try audioEngine.startRecording(trackID: payload["trackID"] as? String ?? "1")
             case "stopRecording": audioEngine.stopRecording()
+            case "listAudioUnits":
+                let units = audioEngine.availableAudioUnits()
+                if let data = try? JSONSerialization.data(withJSONObject: units), let json = String(data: data, encoding: .utf8) {
+                    sendToWeb("window.ecAudioUnitsLoaded", values: ["json": json])
+                }
+            case "loadAudioUnit":
+                let manufacturer = UInt32(payload["manufacturer"] as? UInt64 ?? 0)
+                let subtype = UInt32(payload["subtype"] as? UInt64 ?? 0)
+                let trackID = payload["trackID"] as? String ?? "1"
+                audioEngine.loadAudioUnit(manufacturer: manufacturer, subtype: subtype, trackID: trackID) { [weak self] result in
+                    DispatchQueue.main.async {
+                        switch result {
+                        case .success(let name): self?.sendToWeb("window.ecAudioPluginLoaded", values: ["name": name])
+                        case .failure(let error): self?.sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
+                        }
+                    }
+                }
             case "setLoop": audioEngine.setLoop(startSeconds: payload["startSeconds"] as? Double ?? 0, endSeconds: payload["endSeconds"] as? Double ?? 1)
             case "clearLoop": audioEngine.clearLoop()
             case "trackPitch": audioEngine.setPitchSemitones(Float(payload["semitones"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
