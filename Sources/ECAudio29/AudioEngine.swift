@@ -177,6 +177,15 @@ final class ECAudioEngine {
         try startEngineIfNeeded()
     }
 
+    func removeTrackAudio(trackID: String) {
+        guard var track = tracks[trackID] else { return }
+        track.player.stop()
+        track.file = nil
+        track.sourceURL = nil
+        track.timelineStartSeconds = 0
+        tracks[trackID] = track
+    }
+
     func setLoop(startSeconds: Double, endSeconds: Double) {
         loopStartSeconds = max(0, startSeconds)
         loopEndSeconds = max(loopStartSeconds + 0.05, endSeconds)
