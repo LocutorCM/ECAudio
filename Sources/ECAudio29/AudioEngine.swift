@@ -197,6 +197,42 @@ final class ECAudioEngine {
         for track in tracks.values { track.player.stop() }
     }
 
+    private func normalizedCopy(from sourceURL: URL) throws -> URL {
+        let input = try AVAudioFile(forReading: sourceURL)
+        let format = input.processingFormat
+        let chunkSize: AVAudioFrameCount = 4096
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkSize),
+              format.commonFormat == .pcmFormatFloat32,
+              let channels = buffer.floatChannelData else {
+            throw NSError(domain: "ECAudio", code: 41, userInfo: [NSLocalizedDescriptionKey: "No se pudo normalizar este formato de audio."])
+        }
+        var peak: Float = 0
+        while input.framePosition < input.length {
+            let remaining = input.length - input.framePosition
+            try input.read(into: buffer, frameCount: AVAudioFrameCount(min(Int64(chunkSize), Int64(remaining))))
+            for channel in 0..<Int(format.channelCount) {
+                for frame in 0..<Int(buffer.frameLength) { peak = max(peak, abs(channels[channel][frame])) }
+            }
+        }
+        let gain: Float = peak > 0.000001 ? 0.98 / peak : 1
+        input.framePosition = 0
+        let targetURL = sourceURL.deletingLastPathComponent().appendingPathComponent(sourceURL.deletingPathExtension().lastPathComponent + "-normalized." + sourceURL.pathExtension)
+        let output = try AVAudioFile(forWriting: targetURL, settings: input.fileFormat.settings)
+        let outputBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkSize)!
+        while input.framePosition < input.length {
+            let remaining = input.length - input.framePosition
+            try input.read(into: outputBuffer, frameCount: AVAudioFrameCount(min(Int64(chunkSize), Int64(remaining))))
+            guard let outputChannels = outputBuffer.floatChannelData else { break }
+            for channel in 0..<Int(format.channelCount) {
+                for frame in 0..<Int(outputBuffer.frameLength) {
+                    outputChannels[channel][frame] = max(-1, min(1, outputChannels[channel][frame] * gain))
+                }
+            }
+            try output.write(from: outputBuffer)
+        }
+        return targetURL
+    }
+
     func bounce(to url: URL, completion: @escaping (Result<Void, Error>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
@@ -231,7 +267,7 @@ final class ECAudioEngine {
                     track.player.play()
                 }
                 try self.engine.start()
-                let output = try AVAudioFile(forWriting: url, settings: format.settings)
+                var output: AVAudioFile? = try AVAudioFile(forWriting: url, settings: format.settings)
                 guard let buffer = AVAudioPCMBuffer(pcmFormat: self.engine.manualRenderingFormat, frameCapacity: self.engine.manualRenderingMaximumFrameCount) else {
                     throw NSError(domain: "ECAudio", code: 35, userInfo: [NSLocalizedDescriptionKey: "No se pudo crear el búfer de exportación."])
                 }
@@ -242,7 +278,7 @@ final class ECAudioEngine {
                     let status = try self.engine.renderOffline(frames, to: buffer)
                     switch status {
                     case .success:
-                        if buffer.frameLength > 0 { try output.write(from: buffer) }
+                        if buffer.frameLength > 0 { try output?.write(from: buffer) }
                     case .insufficientDataFromInputNode:
                         throw NSError(domain: "ECAudio", code: 36, userInfo: [NSLocalizedDescriptionKey: "Faltan datos de audio para completar la exportación."])
                     case .cannotDoInCurrentContext:
@@ -252,6 +288,12 @@ final class ECAudioEngine {
                     @unknown default:
                         throw NSError(domain: "ECAudio", code: 38, userInfo: [NSLocalizedDescriptionKey: "Estado de exportación desconocido."])
                     }
+                }
+                output = nil
+                if self.appliedSettings["swNorm"] as? Bool == true {
+                    let normalizedURL = try self.normalizedCopy(from: url)
+                    try FileManager.default.removeItem(at: url)
+                    try FileManager.default.moveItem(at: normalizedURL, to: url)
                 }
                 self.engine.stop()
                 for track in audioTracks { track.player.stop() }
