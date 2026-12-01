@@ -409,7 +409,8 @@ window.ecAudioRecordingLevel=function(level){
    name:clipboard.querySelector('small')?.textContent||'Audio copiado',
    startSeconds,
    sourceStartSeconds:Number(clipboard.dataset.sourceStartSeconds)||0,
-   durationSeconds:Number(clipboard.dataset.durationSeconds)||undefined
+   durationSeconds:Number(clipboard.dataset.durationSeconds)||undefined,
+   pitch:Number(clipboard.dataset.pitch)||0
   });
   overlayHide();
  }
@@ -420,7 +421,13 @@ window.ecAudioRecordingLevel=function(level){
   const current=Number(selectedRegion.dataset.pitch||0);
   overlay.innerHTML='<div class="ec-edit-menu"><h3>Editor de pasaje</h3><div class="ec-region-menu-label">'+(selectedRegion.querySelector('small')?.textContent||selectedRegion.textContent||'Región seleccionada')+'</div><div class="ec-pitch-wheel" id="ecWheel"><span class="ec-pitch-value" id="ecPitchValue">'+(current>0?'+':'')+current+'</span></div><input id="ecPitch" type="range" min="-12" max="12" step="1" value="'+current+'" style="width:100%"><div style="text-align:center;color:#aaa;font-size:11px">Semitonos · −12 a +12</div><div class="ec-edit-actions"><button id="ecCut">Cortar</button><button id="ecCopy">Copiar</button><button id="ecPaste">Pegar</button><button id="ecSplit">Dividir</button><button id="ecDelete">Eliminar</button><button id="ecClose">Cerrar</button></div></div>';
   const slider=overlay.querySelector('#ecPitch'),value=overlay.querySelector('#ecPitchValue'),wheel=overlay.querySelector('#ecWheel');
-  const apply=v=>{const n=Number(v);value.textContent=(n>0?'+':'')+n;wheel.style.transform='rotate('+(n*15)+'deg)';selectedRegion.dataset.pitch=String(n);send('trackPitch',{trackID:selectedRegion.closest('.track-head')?.dataset.trackId||'1',semitones:n});};
+  const apply=v=>{
+   const n=Number(v),trackID=String(selectedRegion.closest('.track-head')?.dataset.trackId||'1'),regionID=String(selectedRegion.dataset.regionId||'');
+   value.textContent=(n>0?'+':'')+n;wheel.style.transform='rotate('+(n*15)+'deg)';selectedRegion.dataset.pitch=String(n);
+   const project=window.__ecAudioProject||{},item=(project.audioRegions?.[trackID]||[]).find(x=>String(x.id)===regionID);
+   if(item){item.pitch=n;project.audioMeta=project.audioMeta||{};project.audioMeta[trackID]=item;window.__ecAudioProject=project;try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}send('saveProject',{project});}
+   send('trackPitch',{trackID,regionID,semitones:n});
+  };
   slider.oninput=()=>apply(slider.value);
   wheel.onwheel=e=>{e.preventDefault();slider.value=String(Math.max(-12,Math.min(12,Number(slider.value)+(e.deltaY<0?1:-1))));apply(slider.value);};
   overlay.querySelector('#ecClose').onclick=overlayHide;
