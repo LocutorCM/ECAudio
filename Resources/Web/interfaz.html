@@ -127,7 +127,7 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
    const buttons=row.querySelectorAll('.th-left .ms');
    if(buttons[0]){buttons[0].onclick=()=>{buttons[0].classList.toggle('m-on');send('trackMute',{trackID:id,muted:buttons[0].classList.contains('m-on')});};buttons[0].title='Mute (M)';}
    if(buttons[1]){buttons[1].onclick=()=>{const on=!buttons[1].classList.contains('s-on');document.querySelectorAll('.track-head .th-left .ms:nth-child(2)').forEach((b,i)=>{b.classList.toggle('s-on',on&&trackRows()[i]===row);});trackRows().forEach((r,i)=>{const tid=r.dataset.trackId||String(i+1);const mute=on&&r!==row;const mb=r.querySelector('.th-left .ms');if(mb)mb.classList.toggle('m-on',mute);send('trackMute',{trackID:tid,muted:mute});});};buttons[1].title='Solo (S)';}
-   if(buttons[2]){buttons[2].onclick=()=>{trackRows().forEach(r=>r.querySelectorAll('.th-left .ms')[2]?.classList.remove('r-on'));buttons[2].classList.add('r-on');window.ecArmedTrack=id;};buttons[2].title='Armar grabación (R)';}
+   if(buttons[2]){buttons[2].onclick=()=>{trackRows().forEach(r=>r.querySelectorAll('.th-left .ms')[2]?.classList.remove('r-on'));buttons[2].classList.add('r-on');window.ecArmedTrack=id;window.ecSetArmedTrack&&window.ecSetArmedTrack(id);};buttons[2].title='Armar grabación (R)';}
    if(buttons[3]){buttons[3].onclick=()=>{buttons[3].classList.toggle('i-on');send('inputMonitor',{enabled:buttons[3].classList.contains('i-on')});};buttons[3].title='Monitorizar entrada (I)';}
    row.addEventListener('mousedown',e=>{if(!e.target.closest('button')){trackRows().forEach(r=>r.classList.remove('selected-track'));row.classList.add('selected-track');window.ecSelectedTrack=id;document.getElementById('mixerFrame')?.contentWindow.postMessage({source:'ecMain',type:'selectTrack',payload:{trackID:id}},'*');}});
  }
@@ -170,7 +170,7 @@ window.ecAudioRecordingLevel=function(level){
 </script>
 <style>
 .wave-live{height:36px;display:flex;align-items:center;gap:2px;overflow:hidden;margin-top:5px}
-.track-head.selected-track .th-left{box-shadow:inset 3px 0 #00e5ff}
+.track-head.selected-track .th-left{box-shadow:inset 3px 0 #00e5ff}.track-head{resize:vertical;overflow:auto;min-height:82px;flex-shrink:0}
 .channel.selected-channel{outline:2px solid #00e5ff}
 .ms.i-on{background:#39ff88;color:#06150b;box-shadow:0 0 10px #39ff88}
 </style>
