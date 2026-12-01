@@ -193,6 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const existing=Array.isArray(project.tracks)?project.tracks.slice():[];
                 const templateCounts={empty:1,beats:10,pop:6,rnb:6,electronic:12,podcast:3,rock:6,reggaeton:8,lofi:4};
                 const targetCount=Math.max(1,Math.min(64,Number(project.trackCount)||templateCounts[project.template]||1));
+                const countLabel=document.getElementById('count');if(countLabel)countLabel.textContent=targetCount+' pista'+(targetCount===1?'':'s');
                 if(existing.length===0){
                   for(let index=1;index<=targetCount;index++){
                     const isFirst=index===1;
