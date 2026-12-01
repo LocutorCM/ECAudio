@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 self?.webView.evaluateJavaScript("window.ecAudioRecordingLevel && window.ecAudioRecordingLevel(\(level))", completionHandler: nil)
             }
         }
-        audioEngine.onRecordingFinished = { [weak self] path, name, trackID in
+        audioEngine.onRecordingFinished = { [weak self] path, name, trackID, duration in
             guard let self else { return }
             var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
             var files = project["audioFiles"] as? [String: String] ?? [:]
@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             project["audioFiles"] = files
             UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
             DispatchQueue.main.async {
-                self.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name, "trackID": trackID])
+                self.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name, "trackID": trackID, "duration": String(duration)])
             }
         }
 
@@ -527,12 +527,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             guard response == .OK, let url = panel.url, let self else { return }
             do {
                 try self.audioEngine.importAudio(url: url, trackID: trackID)
+                let importedFile = try AVAudioFile(forReading: url)
+                let duration = Double(importedFile.length) / importedFile.processingFormat.sampleRate
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
                 var files = project["audioFiles"] as? [String: String] ?? [:]
                 files[trackID] = url.path
                 project["audioFiles"] = files
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
-                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID])
+                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID, "duration": String(duration)])
             } catch {
                 self.sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
             }
