@@ -344,7 +344,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "stopRecording": audioEngine.stopRecording()
             case "trackVolume": audioEngine.setVolume(Float(payload["value"] as? Double ?? 1), trackID: payload["trackID"] as? String ?? "1")
             case "trackPan": audioEngine.setPan(Float(payload["value"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
-            case "trackMute": audioEngine.setMuted(payload["muted"] as? Bool ?? false, trackID: payload["trackID"] as? String ?? "1")
+            case "trackMute":
+                let trackID = payload["trackID"] as? String ?? "1"
+                if trackID == "master" { audioEngine.setMasterMuted(payload["muted"] as? Bool ?? false) }
+                else { audioEngine.setMuted(payload["muted"] as? Bool ?? false, trackID: trackID) }
+            case "trackPan":
+                let trackID = payload["trackID"] as? String ?? "1"
+                if trackID == "master" { audioEngine.setMasterPan(Float(payload["value"] as? Double ?? 0)) }
+                else { audioEngine.setPan(Float(payload["value"] as? Double ?? 0), trackID: trackID) }
+            case "masterPan": audioEngine.setMasterPan(Float(payload["value"] as? Double ?? 0))
+            case "masterMute": audioEngine.setMasterMuted(payload["muted"] as? Bool ?? false)
             case "masterVolume": audioEngine.setMasterVolume(Float(payload["value"] as? Double ?? 0.85))
             case "trackEQ": audioEngine.setEQEnabled(payload["enabled"] as? Bool ?? false, trackID: payload["trackID"] as? String ?? "1")
             case "trackCompressor": audioEngine.setCompressorEnabled(payload["enabled"] as? Bool ?? false, trackID: payload["trackID"] as? String ?? "1")
