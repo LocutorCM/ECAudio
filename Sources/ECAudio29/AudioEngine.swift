@@ -15,6 +15,7 @@ final class ECAudioEngine {
         var plugins: [AVAudioUnit]
         var outputGroup: String
         var inputChannel: Int
+        var timelineStartSeconds: Double
         var file: AVAudioFile?
         var sourceURL: URL?
         var volume: Float
@@ -37,6 +38,7 @@ final class ECAudioEngine {
     private var recordingFile: AVAudioFile?
     private var recordingURL: URL?
     private var recordingTrackID: String?
+    private var recordingStartSeconds: Double = 0
     private var isRecording = false
     private var recordingContainer = "WAV"
     private var recordingBitDepth = "32 bits flotante"
@@ -167,11 +169,11 @@ final class ECAudioEngine {
         }
     }
 
-    func importAudio(url: URL, trackID: String) throws {
+    func importAudio(url: URL, trackID: String, startSeconds: Double = 0) throws {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, sendNode: track.sendNode, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, outputGroup: track.outputGroup, inputChannel: track.inputChannel, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
+        tracks[trackID] = Track(player: track.player, mixer: track.mixer, sendNode: track.sendNode, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, outputGroup: track.outputGroup, inputChannel: track.inputChannel, timelineStartSeconds: max(0,startSeconds), file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
         try startEngineIfNeeded()
     }
 
@@ -191,12 +193,17 @@ final class ECAudioEngine {
             guard let file = track.file else { continue }
             track.player.stop()
             let rate = file.processingFormat.sampleRate
-            let requestedFrame = max(0, min(file.length, AVAudioFramePosition(max(0, fromSeconds) * rate)))
-            if loopEnabled {
+            let regionStart = max(0,track.timelineStartSeconds)
+            let playbackStart = max(max(0,fromSeconds),regionStart)
+            let sourceOffset = max(0,playbackStart-regionStart)
+            let requestedFrame = max(0,min(file.length,AVAudioFramePosition(sourceOffset*rate)))
+            if loopEnabled && regionStart <= loopStartSeconds {
                 scheduleLoopSegment(for: track.player, file: file, trackID: id, firstFrame: requestedFrame)
                 activeTracks.append((id, track))
             } else if requestedFrame < file.length {
-                track.player.scheduleSegment(file, startingFrame: requestedFrame, frameCount: AVAudioFrameCount(file.length - requestedFrame), at: nil)
+                let relativeStart=AVAudioFramePosition(max(0,playbackStart-fromSeconds)*rate)
+                let when=AVAudioTime(sampleTime:relativeStart,atRate:rate)
+                track.player.scheduleSegment(file, startingFrame: requestedFrame, frameCount: AVAudioFrameCount(file.length-requestedFrame), at: when)
                 activeTracks.append((id, track))
             }
         }
@@ -641,7 +648,7 @@ final class ECAudioEngine {
         inputMonitoringEnabled = enabled
     }
 
-    func startRecording(trackID: String) throws {
+    func startRecording(trackID: String, startSeconds: Double = 0) throws {
         guard !isRecording else { return }
         if (appliedSettings["inputDevice"] as? String) == "none" {
             throw NSError(domain: "ECAudio", code: 12, userInfo: [NSLocalizedDescriptionKey: "Selecciona un dispositivo de entrada en Ajustes para grabar."])
@@ -688,6 +695,7 @@ final class ECAudioEngine {
         recordingFile = file
         recordingURL = url
         recordingTrackID = trackID
+        recordingStartSeconds = max(0,startSeconds)
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
             guard let self, let output = self.recordingFile,
                   let sourceChannels = buffer.floatChannelData,
@@ -735,7 +743,7 @@ final class ECAudioEngine {
         isRecording = false
         recordingFile = nil
         if let url = recordingURL, let id = recordingTrackID {
-            do { try importAudio(url: url, trackID: id) }
+            do { try importAudio(url: url, trackID: id, startSeconds: recordingStartSeconds) }
             catch { NSLog("Could not load recorded audio: %@", error.localizedDescription) }
             onRecordingFinished?(url.path, url.lastPathComponent, id, duration)
         }
@@ -778,7 +786,7 @@ final class ECAudioEngine {
             AVAudioConnectionPoint(node: sendNode, bus: 0)
         ], fromBus: 0, format: nil)
         engine.connect(sendNode, to: auxMixer, format: nil)
-        let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", inputChannel: 0, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
+        let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", inputChannel: 0, timelineStartSeconds: 0, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
         return created
     }
