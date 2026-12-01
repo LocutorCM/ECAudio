@@ -151,6 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             pageSpecific = """
               let ecPlaying = false, ecRecording = false, ecTimer = 0, ecLastFrame = 0, ecPosition = 0, ecArmedTrack = '1';
               const ecSend = (action, payload = {}) => window.__ecAudioSend(action, payload);
+              window.ecSetArmedTrack = id => { ecArmedTrack = String(id || '1'); };
               const projectTempo = Math.max(40,Math.min(300,Number(window.__ecAudioProject?.tempo)||120));
               const bpmControl = document.getElementById('ecBpm');
               if (bpmControl) { bpmControl.value=String(projectTempo); bpmControl.dispatchEvent(new Event('change',{bubbles:true})); }
