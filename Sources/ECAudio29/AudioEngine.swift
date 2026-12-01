@@ -8,15 +8,17 @@ final class ECAudioEngine {
     private final class AudioClip {
         let id: String
         let player: AVAudioPlayerNode
+        let pitchUnit: AVAudioUnitTimePitch
         let file: AVAudioFile
         let sourceURL: URL
         var timelineStartSeconds: Double
         var sourceStartFrame: AVAudioFramePosition
         var frameCount: AVAudioFrameCount
 
-        init(id: String, player: AVAudioPlayerNode, file: AVAudioFile, sourceURL: URL, timelineStartSeconds: Double, sourceStartFrame: AVAudioFramePosition, frameCount: AVAudioFrameCount) {
+        init(id: String, player: AVAudioPlayerNode, pitchUnit: AVAudioUnitTimePitch, file: AVAudioFile, sourceURL: URL, timelineStartSeconds: Double, sourceStartFrame: AVAudioFramePosition, frameCount: AVAudioFrameCount) {
             self.id = id
             self.player = player
+            self.pitchUnit = pitchUnit
             self.file = file
             self.sourceURL = sourceURL
             self.timelineStartSeconds = timelineStartSeconds
@@ -232,9 +234,12 @@ final class ECAudioEngine {
             throw NSError(domain: "ECAudio", code: 62, userInfo: [NSLocalizedDescriptionKey: "La región de audio no contiene muestras válidas."])
         }
         let player = AVAudioPlayerNode()
-        engine.attach(player)
-        engine.connect(player, to: track.sourceMixer, format: nil)
-        let clip = AudioClip(id: regionID, player: player, file: file, sourceURL: url, timelineStartSeconds: max(0, startSeconds), sourceStartFrame: sourceStart, frameCount: frames)
+        let pitchUnit = AVAudioUnitTimePitch()
+        pitchUnit.overlap = highPrecisionEnabled ? 16 : 8
+        engine.attach(player); engine.attach(pitchUnit)
+        engine.connect(player, to: pitchUnit, format: nil)
+        engine.connect(pitchUnit, to: track.sourceMixer, format: nil)
+        let clip = AudioClip(id: regionID, player: player, pitchUnit: pitchUnit, file: file, sourceURL: url, timelineStartSeconds: max(0, startSeconds), sourceStartFrame: sourceStart, frameCount: frames)
         var updated = track
         updated.clips.append(clip)
         tracks[trackID] = updated
@@ -247,7 +252,8 @@ final class ECAudioEngine {
         let clip = track.clips.remove(at: index)
         clip.player.stop()
         engine.disconnectNodeOutput(clip.player)
-        engine.detach(clip.player)
+        engine.disconnectNodeOutput(clip.pitchUnit)
+        engine.detach(clip.player); engine.detach(clip.pitchUnit)
         tracks[trackID] = track
     }
 
@@ -280,28 +286,35 @@ final class ECAudioEngine {
             throw NSError(domain: "ECAudio", code: 64, userInfo: [NSLocalizedDescriptionKey: "El punto de división debe quedar dentro de la región."])
         }
         original.player.stop()
-        engine.disconnectNodeOutput(original.player)
-        engine.detach(original.player)
+        engine.disconnectNodeOutput(original.player); engine.disconnectNodeOutput(original.pitchUnit)
+        engine.detach(original.player); engine.detach(original.pitchUnit)
         let leftID = UUID().uuidString
         let rightID = UUID().uuidString
-        let leftPlayer = AVAudioPlayerNode()
-        let rightPlayer = AVAudioPlayerNode()
-        engine.attach(leftPlayer); engine.attach(rightPlayer)
-        engine.connect(leftPlayer, to: track.sourceMixer, format: nil)
-        engine.connect(rightPlayer, to: track.sourceMixer, format: nil)
-        let left = AudioClip(id: leftID, player: leftPlayer, file: original.file, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds, sourceStartFrame: original.sourceStartFrame, frameCount: AVAudioFrameCount(leftFrames))
-        let right = AudioClip(id: rightID, player: rightPlayer, file: original.file, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds + Double(leftFrames) / rate, sourceStartFrame: original.sourceStartFrame + leftFrames, frameCount: AVAudioFrameCount(rightFrames))
+        let leftPlayer = AVAudioPlayerNode(), rightPlayer = AVAudioPlayerNode()
+        let leftPitch = AVAudioUnitTimePitch(), rightPitch = AVAudioUnitTimePitch()
+        leftPitch.pitch = original.pitchUnit.pitch; rightPitch.pitch = original.pitchUnit.pitch
+        leftPitch.overlap = highPrecisionEnabled ? 16 : 8; rightPitch.overlap = highPrecisionEnabled ? 16 : 8
+        engine.attach(leftPlayer); engine.attach(rightPlayer); engine.attach(leftPitch); engine.attach(rightPitch)
+        engine.connect(leftPlayer, to: leftPitch, format: nil); engine.connect(leftPitch, to: track.sourceMixer, format: nil)
+        engine.connect(rightPlayer, to: rightPitch, format: nil); engine.connect(rightPitch, to: track.sourceMixer, format: nil)
+        let left = AudioClip(id: leftID, player: leftPlayer, pitchUnit: leftPitch, file: original.file, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds, sourceStartFrame: original.sourceStartFrame, frameCount: AVAudioFrameCount(leftFrames))
+        let right = AudioClip(id: rightID, player: rightPlayer, pitchUnit: rightPitch, file: original.file, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds + Double(leftFrames) / rate, sourceStartFrame: original.sourceStartFrame + leftFrames, frameCount: AVAudioFrameCount(rightFrames))
         track.clips.replaceSubrange(index...index, with: [left, right])
         tracks[trackID] = track
         return [leftID, rightID]
+    }
+
+    func setRegionPitchSemitones(_ value: Float, trackID: String, regionID: String) {
+        guard let clip = tracks[trackID]?.clips.first(where: { $0.id == regionID }) else { return }
+        clip.pitchUnit.pitch = max(-1200, min(1200, value * 100))
     }
 
     func removeTrackAudio(trackID: String) {
         guard var track = tracks[trackID] else { return }
         for clip in track.clips {
             clip.player.stop()
-            engine.disconnectNodeOutput(clip.player)
-            engine.detach(clip.player)
+            engine.disconnectNodeOutput(clip.player); engine.disconnectNodeOutput(clip.pitchUnit)
+            engine.detach(clip.player); engine.detach(clip.pitchUnit)
         }
         track.clips.removeAll()
         tracks[trackID] = track
@@ -348,13 +361,13 @@ final class ECAudioEngine {
                 active.append((clip, track))
             }
         }
-        let reportedLatency: (Track) -> TimeInterval = { track in
-            track.equalizer.latency + track.compressor.latency + track.timePitch.latency + track.plugins.reduce(0) { $0 + $1.latency }
+        let reportedLatency: (AudioClip, Track) -> TimeInterval = { clip, track in
+            track.equalizer.latency + track.compressor.latency + track.timePitch.latency + clip.pitchUnit.latency + track.plugins.reduce(0) { $0 + $1.latency }
         }
-        let maximumLatency = latencyCompensationEnabled ? (active.map { reportedLatency($0.1) }.max() ?? 0) : 0
+        let maximumLatency = latencyCompensationEnabled ? (active.map { reportedLatency($0.0, $0.1) }.max() ?? 0) : 0
         let commonHostTime = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.05)
         for (clip, track) in active {
-            let additionalDelay = latencyCompensationEnabled ? max(0, maximumLatency - reportedLatency(track)) : 0
+            let additionalDelay = latencyCompensationEnabled ? max(0, maximumLatency - reportedLatency(clip, track)) : 0
             let start = AVAudioTime(hostTime: commonHostTime + AVAudioTime.hostTime(forSeconds: additionalDelay))
             clip.player.play(at: start)
         }
