@@ -208,6 +208,7 @@ function persistMixerState(){
  project.mixerState=mixerState;window.__ecAudioProject=project;
  try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
  sendAudio('applyMixerState',{state:mixerState});sendAudio('saveProject',{project});
+ try{window.parent.postMessage({source:'ecMixer',type:'mixerStateChanged',state:mixerState},'*');}catch(_){}
 }
 function hydrateMixerState(){
  Object.keys(mixerState.tracks||{}).forEach(id=>{
