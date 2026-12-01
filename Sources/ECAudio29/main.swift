@@ -512,6 +512,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         case "settings":
             pageSpecific = """
               window.closeSettings = function() { window.__ecAudioSend('showInterface'); };
+              window.ecAudioError = function(data) { alert('EC Audio 29: '+(data.message||'No se pudo aplicar el ajuste.')); };
               window.ecAudioOutputLevel = function(data) {
                 const left=Math.max(0,Math.min(1,Number(data.left)||0))*100;
                 const right=Math.max(0,Math.min(1,Number(data.right)||0))*100;
