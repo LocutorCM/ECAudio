@@ -45,11 +45,9 @@ function readSettings(){
  if($('bufferSelect'))$('bufferSelect').value=currentBufferIdx;
  document.querySelectorAll('.switch[id]').forEach(el=>{const key=el.id;const fallback=el.classList.contains('on');el.classList.toggle('on',!!savedValue(key,fallback));});
  const controller=selectFor('Controlador');if(controller){Array.from(controller.options).forEach(o=>{if(o.text==='ASIO'||o.text==='WASAPI')o.disabled=true;});controller.value='Core Audio';}
- const threading=selectFor('Procesamiento multihilo');if(threading){Array.from(threading.options).forEach(o=>{if(o.text!=='Automático')o.disabled=true;});threading.value=threading.options[0]?.value||'';}
  const metro=rangeFor('Volumen metrónomo');
  if(metro){metro.value=String(savedValue('metroVolume',Number(metro.value)||70));const label=$('metroVal');if(label)label.textContent=metro.value+'%';}
  const labels=[
-  ['Modo de monitoreo','monitorMode'],
   ['Compensación de latencia','latencyCompensation'],
   ['Compensación de latencia de grabación','recordLatency'],
   ['Profundidad de bits','bitDepth'],
