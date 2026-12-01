@@ -102,7 +102,13 @@ final class ECAudioEngine {
         let wasRunning = engine.isRunning
         if wasRunning { engine.stop() }
         func assignDevice(_ uid: String?, to node: AVAudioIONode) throws {
-            guard let uid, !uid.isEmpty, let id = deviceID(for: uid), let unit = node.audioUnit else { return }
+            guard let uid, !uid.isEmpty, uid != "none" else { return }
+            guard let id = deviceID(for: uid) else {
+                throw NSError(domain: "ECAudio", code: 53, userInfo: [NSLocalizedDescriptionKey: "El dispositivo seleccionado ya no está disponible."])
+            }
+            guard let unit = node.audioUnit else {
+                throw NSError(domain: "ECAudio", code: 54, userInfo: [NSLocalizedDescriptionKey: "No se pudo acceder al controlador del dispositivo de audio."])
+            }
             var selectedID = id
             let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &selectedID, UInt32(MemoryLayout<AudioDeviceID>.size))
             guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status), userInfo: [NSLocalizedDescriptionKey: "No se pudo seleccionar el dispositivo de audio."]) }
