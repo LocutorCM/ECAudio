@@ -55,7 +55,6 @@ function readSettings(){
   ['Profundidad de bits','bitDepth'],
   ['Formato de grabación','recordFormat'],
   ['Canales','recordChannels'],
-  ['Procesamiento multihilo','threading'],
   ['Cuenta atrás','countIn']
  ];
  labels.forEach(([label,key])=>{const el=selectFor(label);if(el&&settings[key]!==undefined){const option=Array.from(el.options).find(o=>(o.text===settings[key]||o.value===settings[key])&&!o.disabled);if(option)el.value=option.value;}});
@@ -79,7 +78,6 @@ function collectSettings(){
   ['Profundidad de bits','bitDepth'],
   ['Formato de grabación','recordFormat'],
   ['Canales','recordChannels'],
-  ['Procesamiento multihilo','threading'],
   ['Cuenta atrás','countIn']
  ];
  fields.forEach(([label,key])=>{const el=selectFor(label);if(el)v[key]=el.selectedOptions[0]?.textContent||el.value;});
@@ -97,7 +95,7 @@ function toggleSwitch(id){
 }
 function setTab(el,tab){
  document.querySelectorAll('.tabs .tab').forEach(t=>t.classList.toggle('active',t===el));
- const groups={general:[0,3],audio:[0,1,2,3,4],avanzado:[3,4],atajos:[]};
+ const groups={general:[0,3],audio:[0,1,2,3,4],avanzado:[3,4]};
  const visible=groups[tab]??groups.audio;
  cards().forEach((card,i)=>card.style.display=visible.includes(i)?'block':'none');
 }
@@ -106,7 +104,7 @@ function setSide(el){
  const label=el.textContent.toLowerCase();
  let tab='audio';
  if(label.includes('rendimiento')||label.includes('mezcla'))tab='avanzado';
- else if(label.includes('teclado'))tab='atajos';
+
  else if(label.includes('proyecto')||label.includes('bibliotecas')||label.includes('acerca'))tab='general';
  const target=document.querySelector('.tabs .tab[onclick*="'+tab+'"]');
  if(target)setTab(target,tab);
@@ -161,10 +159,10 @@ window.ecAudioError=function(data){
 };
 function resetDefaults(){
  currentBufferIdx=2;
- const defaults={sampleRate:'44100',bitDepth:'32 bits flotante',recordFormat:'WAV',recordChannels:'Estéreo',threading:'Automático',latencyCompensation:'Automático',recordLatency:'Automático',countIn:'1 compás'};
+ const defaults={sampleRate:'44100',bitDepth:'32 bits flotante',recordFormat:'WAV',recordChannels:'Estéreo',latencyCompensation:'Automático',recordLatency:'Automático',countIn:'1 compás'};
  if($('sampleRate'))$('sampleRate').value='44100';
  Object.entries(defaults).forEach(([key,value])=>{
-  const map={bitDepth:'Profundidad de bits',recordFormat:'Formato de grabación',recordChannels:'Canales',threading:'Procesamiento multihilo',latencyCompensation:'Compensación de latencia',recordLatency:'Compensación de latencia de grabación',countIn:'Cuenta atrás'};
+  const map={bitDepth:'Profundidad de bits',recordFormat:'Formato de grabación',recordChannels:'Canales',latencyCompensation:'Compensación de latencia',recordLatency:'Compensación de latencia de grabación',countIn:'Cuenta atrás'};
   const el=selectFor(map[key]||key);if(el){const opt=Array.from(el.options).find(o=>o.text===value);if(opt)el.value=opt.value;}
  });
  document.querySelectorAll('.switch[id]').forEach(el=>el.classList.toggle('on',['swMonitor','swLatency','swLowLat','swMetro'].includes(el.id)));
