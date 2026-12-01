@@ -37,6 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 self?.sendToWeb("window.ecAudioOutputLevel", values: ["left": String(left), "right": String(right)])
             }
         }
+        audioEngine.onTrackLevel = { [weak self] trackID, level in
+            DispatchQueue.main.async {
+                self?.sendToWeb("window.ecAudioTrackLevel", values: ["trackID": trackID, "level": String(level)])
+            }
+        }
         audioEngine.onRecordingFinished = { [weak self] path, name, trackID, duration, startSeconds, regionID in
             guard let self else { return }
             var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
