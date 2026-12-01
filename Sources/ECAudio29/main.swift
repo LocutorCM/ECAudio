@@ -382,12 +382,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
         do {
             switch action {
-            case "saveProject": break
+            case "saveProject":
+                if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
+            case "getAudioDevices":
+                let devices = audioEngine.availableAudioDevices()
+                if let data = try? JSONSerialization.data(withJSONObject: devices), let json = String(data: data, encoding: .utf8) {
+                    sendToWeb("window.ecAudioDevicesLoaded", values: ["json": json])
+                }
             case "applySettings":
                 var preferences = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
                 for (key, value) in payload { preferences[key] = value }
                 UserDefaults.standard.set(preferences, forKey: "ECAudio29.Settings")
-            case "metronomeSetting": break
+                try audioEngine.applySettings(preferences)
+                if let enabled = preferences["monitor"] as? Bool { try audioEngine.setInputMonitoring(enabled) }
+            case "metronomeSetting":
+                var preferences = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
+                preferences["swMetro"] = payload["enabled"] as? Bool ?? false
+                UserDefaults.standard.set(preferences, forKey: "ECAudio29.Settings")
+            case "createTrack":
+                audioEngine.ensureTrack(payload["trackID"] as? String ?? "1")
+            case "createTracks":
+                let count = max(1, min(64, payload["count"] as? Int ?? 1))
+                for id in 1...count { audioEngine.ensureTrack(String(id)) }
             case "showProject": showScreen("project")
             case "showTrackType": showScreen("trackType")
             case "showInterface": showScreen("interface")
