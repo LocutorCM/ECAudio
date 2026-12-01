@@ -194,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   if(ecLastFrame){
                     const delta=Math.min(50,now-ecLastFrame);
                     ecPosition+=delta*ecTempo*4/(3*4*1000);
+                    const loopRange=window.ecGetLoopRange?.();if(loopRange&&ecPosition>=loopRange.end)ecPosition=loopRange.start;
                     const head=document.getElementById('playhead');if(head)head.style.transform='translate3d('+ecPosition+'px,0,0)';
                     if(window.ecApplyAutomationAt)window.ecApplyAutomationAt(ecPosition);
                     const bar=document.getElementById('lcdBar');if(bar)bar.textContent=String(Math.floor(ecPosition/80)+1).padStart(3,'0')+' 1 1';
