@@ -251,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               });
               if(projectTracks.some(config=>config.monitor)||setup.monitor)ecSend('inputMonitor',{enabled:true});
               window.togglePlay=function(){
-                if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');if(ecRecordActive){ecSend('stopRecording');ecRecordActive=false;ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');}document.getElementById('btnPlay')?.classList.remove('on-play');return;}
+                if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');if(ecRecordActive){ecSend('stopRecording');ecRecordActive=false;ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');window.ecSetRecordingState?.(false);}document.getElementById('btnPlay')?.classList.remove('on-play');return;}
                 const selectedLoop=window.ecGetLoopRange?.();
                 if(selectedLoop&&(ecPosition<selectedLoop.start||ecPosition>=selectedLoop.end))ecPosition=selectedLoop.start;
                 ecPlaying=true;document.getElementById('btnPlay')?.classList.add('on-play');
@@ -281,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               };
               window.stop=function(){
                 ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');
-                clearTimeout(ecRecordTimer);if(ecRecordActive)ecSend('stopRecording');ecRecordActive=false;ecRecording=false;
+                clearTimeout(ecRecordTimer);if(ecRecordActive)ecSend('stopRecording');ecRecordActive=false;ecRecording=false;window.ecSetRecordingState?.(false);
                 document.getElementById('btnRec')?.classList.remove('on-rec');document.getElementById('btnPlay')?.classList.remove('on-play');
                 ecPosition=0;const head=document.getElementById('playhead');if(head){head.style.transform='translate3d(0,0,0)';head.style.left='0px';}
                 const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';
@@ -300,9 +300,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 if(ecRecording){
                   ecRecording=false;clearTimeout(ecRecordTimer);
                   if(ecRecordActive)ecSend('stopRecording');
-                  ecRecordActive=false;document.getElementById('btnRec')?.classList.remove('on-rec');return;
+                  ecRecordActive=false;document.getElementById('btnRec')?.classList.remove('on-rec');window.ecSetRecordingState?.(false);return;
                 }
-                ecRecording=true;document.getElementById('btnRec')?.classList.add('on-rec');
+                ecRecording=true;document.getElementById('btnRec')?.classList.add('on-rec');window.ecSetRecordingState?.(true);
                 const prefs=window.__ecAudioSettings||{},countIn=String(prefs.countIn||'Sin cuenta atrás');
                 const bars=countIn.includes('2')?2:(countIn.includes('1')?1:0);
                 const delay=bars*4*60/ecTempo*1000;
