@@ -5,11 +5,15 @@ final class ECAudioEngine {
     private struct Track {
         let player: AVAudioPlayerNode
         let mixer: AVAudioMixerNode
+        let equalizer: AVAudioUnitEQ
+        let compressor: AVAudioUnitDynamicsProcessor
         var file: AVAudioFile?
         var sourceURL: URL?
         var volume: Float
         var pan: Float
         var isMuted: Bool
+        var eqEnabled: Bool
+        var compressorEnabled: Bool
     }
 
     private let engine = AVAudioEngine()
@@ -28,7 +32,7 @@ final class ECAudioEngine {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted)
+        tracks[trackID] = Track(player: track.player, mixer: track.mixer, equalizer: track.equalizer, compressor: track.compressor, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
         try startEngineIfNeeded()
     }
 
@@ -64,6 +68,31 @@ final class ECAudioEngine {
         var track = makeTrackIfNeeded(trackID)
         track.isMuted = muted
         track.mixer.outputVolume = muted ? 0 : track.volume
+        tracks[trackID] = track
+    }
+
+    func setEQEnabled(_ enabled: Bool, trackID: String) {
+        var track = makeTrackIfNeeded(trackID)
+        track.eqEnabled = enabled
+        track.equalizer.bypass = !enabled
+        tracks[trackID] = track
+    }
+
+    func setCompressorEnabled(_ enabled: Bool, trackID: String) {
+        var track = makeTrackIfNeeded(trackID)
+        track.compressorEnabled = enabled
+        track.compressor.bypass = !enabled
+        tracks[trackID] = track
+    }
+
+    func setEQBand(_ band: Int, frequency: Float, gain: Float, trackID: String) {
+        var track = makeTrackIfNeeded(trackID)
+        guard band >= 0, band < track.equalizer.bands.count else { return }
+        let filter = track.equalizer.bands[band]
+        filter.frequency = max(20, min(20_000, frequency))
+        filter.gain = max(-24, min(24, gain))
+        filter.filterType = .parametric
+        track.equalizer.bands[band] = filter
         tracks[trackID] = track
     }
 
@@ -112,12 +141,24 @@ final class ECAudioEngine {
     private func makeTrackIfNeeded(_ id: String) -> Track {
         if let existing = tracks[id] { return existing }
         let player = AVAudioPlayerNode()
+        let equalizer = AVAudioUnitEQ(numberOfBands: 3)
+        let compressor = AVAudioUnitDynamicsProcessor()
+        equalizer.bypass = true
+        compressor.bypass = true
+        compressor.threshold = -18
+        compressor.headRoom = 5
+        compressor.attackTime = 0.01
+        compressor.releaseTime = 0.15
         let mixer = AVAudioMixerNode()
         engine.attach(player)
+        engine.attach(equalizer)
+        engine.attach(compressor)
         engine.attach(mixer)
-        engine.connect(player, to: mixer, format: nil)
+        engine.connect(player, to: equalizer, format: nil)
+        engine.connect(equalizer, to: compressor, format: nil)
+        engine.connect(compressor, to: mixer, format: nil)
         engine.connect(mixer, to: engine.mainMixerNode, format: nil)
-        let created = Track(player: player, mixer: mixer, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false)
+        let created = Track(player: player, mixer: mixer, equalizer: equalizer, compressor: compressor, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
         return created
     }
