@@ -438,6 +438,34 @@ window.ecAudioRecordingLevel=function(level){
    overlayHide();
   };
  }
+ let regionDrag=null;
+ document.addEventListener('mousedown',e=>{
+  const region=e.target.closest('.lane .region');if(!region||e.button!==0)return;
+  selectRegion(region);
+  const rect=region.getBoundingClientRect();
+  regionDrag={region,startX:e.clientX,startLeft:parseFloat(region.style.left)||0,startWidth:parseFloat(region.style.width)||rect.width,resize:e.clientX>=rect.right-12,changed:false};
+  e.preventDefault();
+ });
+ document.addEventListener('mousemove',e=>{
+  if(!regionDrag)return;
+  const dx=e.clientX-regionDrag.startX;
+  if(Math.abs(dx)>2)regionDrag.changed=true;
+  if(regionDrag.resize)regionDrag.region.style.width=Math.max(12,regionDrag.startWidth+dx)+'px';
+  else regionDrag.region.style.left=Math.max(0,regionDrag.startLeft+dx)+'px';
+ });
+ document.addEventListener('mouseup',()=>{
+  if(!regionDrag)return;
+  const state=regionDrag;regionDrag=null;
+  if(!state.changed)return;
+  const region=state.region,trackID=String(region.closest('.track-head')?.dataset.trackId||'1'),regionID=String(region.dataset.regionId||'');
+  const startSeconds=(parseFloat(region.style.left)||0)*3/Math.max(40,bpm);
+  const durationSeconds=(parseFloat(region.style.width)||24)*3/Math.max(40,bpm);
+  region.dataset.startSeconds=String(startSeconds);region.dataset.durationSeconds=String(durationSeconds);
+  const project=window.__ecAudioProject||{},items=project.audioRegions?.[trackID]||[];
+  const item=items.find(value=>String(value.id)===regionID);
+  if(item){item.startSeconds=startSeconds;item.duration=durationSeconds;project.modifiedAt=new Date().toISOString();window.__ecAudioProject=project;try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}send('saveProject',{project});}
+  send('updateAudioRegion',{trackID,regionID,startSeconds,durationSeconds});
+ });
  document.addEventListener('click',e=>{const r=e.target.closest('.lane .region');if(r)selectRegion(r);});
  document.addEventListener('dblclick',e=>{const r=e.target.closest('.lane .region');if(r){e.preventDefault();selectRegion(r);editor();}});
  document.addEventListener('keydown',e=>{
