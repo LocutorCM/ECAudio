@@ -263,8 +263,48 @@ renderMixer();
 hydrateMixerState();
 
 
+function syncProjectFromMain(project,focusBus){
+  project=project||{};
+  const setup=project.trackSetup||{};
+  const configs=Array.isArray(project.tracks)?project.tracks:[];
+  const templateCounts={empty:1,audio:8,beats:10,electronic:12,rock:6,podcast:3};
+  const count=Math.max(1,Math.min(64,Number(project.trackCount||configs.length||setup.count||templateCounts[project.template]||1)));
+  const icons=['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷'];
+  const colors=['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'];
+  tracks.length=0;
+  for(let i=1;i<=count;i++){
+    const cfg=configs.find(t=>String(t.id||'')===String(i))||configs[i-1]||setup;
+    const typeName=cfg.typeName||setup.typeName||'Audio';
+    tracks.push({
+      id:String(i),
+      name:cfg.name||(typeName+' '+i),
+      icon:cfg.icon||setup.icon||icons[(i-1)%icons.length],
+      color:cfg.color||setup.color||colors[(i-1)%colors.length],
+      input:cfg.input||setup.input||('Input '+i),
+      fx:'Ecualizador',
+      send:'Send 1'
+    });
+  }
+  mixerState=project.mixerState||{tracks:{},aux:{},master:{}};
+  mixerState.tracks=mixerState.tracks||{};
+  mixerState.aux=mixerState.aux||{};
+  mixerState.master=mixerState.master||{};
+  soloTrackID=mixerState.solo||null;
+  try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
+  renderMixer();
+  hydrateMixerState();
+  const lcd=document.querySelector('.lcd-wrap .lcd');
+  if(lcd){
+    const values=lcd.querySelectorAll('div b');
+    if(values[1])values[1].textContent=String(project.tempo||120);
+    if(values[3])values[3].textContent=project.key||'Do may.';
+  }
+  if(focusBus==='aux'){const b=document.querySelector('.mixer-toolbar button[onclick^="showAux"]');if(b)showAux(b);}
+  if(focusBus==='master'){const b=document.querySelector('.mixer-toolbar button[onclick^="showMaster"]');if(b)showMaster(b);}
+}
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||!event.data||event.data.source!=='ecMain')return;
+  if(event.data.type==='syncProject'){syncProjectFromMain(event.data.payload?.project,event.data.payload?.focusBus);return;}
   if(event.data.type==='selectTrack'){
     const id=String(event.data.payload?.trackID||'1');
     document.querySelectorAll('.channel').forEach(ch=>ch.classList.toggle('selected-channel',ch.dataset.id===id));
