@@ -27,6 +27,7 @@ final class ECAudioEngine {
 
     private let engine = AVAudioEngine()
     private let auxMixer = AVAudioMixerNode()
+    private let inputMonitorMixer = AVAudioMixerNode()
     private let auxReverb = AVAudioUnitReverb()
     private let masterEQ = AVAudioUnitEQ(numberOfBands: 3)
     private let masterLimiter: AVAudioUnitEffect = {
@@ -120,6 +121,15 @@ final class ECAudioEngine {
             if (settings["inputDevice"] as? String) == "none" {
                 if inputMonitoringEnabled { engine.disconnectNodeOutput(engine.inputNode) }
                 inputMonitoringEnabled = false
+            } else if inputMonitoringEnabled {
+                engine.disconnectNodeOutput(engine.inputNode)
+                let inputFormat=engine.inputNode.outputFormat(forBus:0)
+                let monitorMode=settings["monitorMode"] as? String ?? "Software"
+                if monitorMode.lowercased().contains("software") {
+                    engine.connect(engine.inputNode,to:inputMonitorMixer,format:inputFormat)
+                } else {
+                    engine.connect(engine.inputNode,to:engine.mainMixerNode,format:inputFormat)
+                }
             }
             let frameSizes: [UInt32] = [32,64,128,256,512,1024,2048,4096]
             let selectedIndex = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
@@ -153,6 +163,7 @@ final class ECAudioEngine {
 
     init() {
         engine.attach(auxMixer)
+        engine.attach(inputMonitorMixer)
         engine.attach(auxReverb)
         engine.attach(masterEQ)
         engine.attach(masterLimiter)
@@ -162,6 +173,7 @@ final class ECAudioEngine {
         masterLimiter.bypass = true
         engine.connect(auxMixer, to: auxReverb, format: nil)
         engine.connect(auxReverb, to: engine.mainMixerNode, format: nil)
+        engine.connect(inputMonitorMixer, to: engine.mainMixerNode, format: nil)
         engine.disconnectNodeOutput(engine.mainMixerNode)
         engine.connect(engine.mainMixerNode, to: masterEQ, format: nil)
         engine.connect(masterEQ, to: masterLimiter, format: nil)
@@ -664,7 +676,12 @@ final class ECAudioEngine {
             guard format.channelCount > 0, format.sampleRate > 0 else {
                 throw NSError(domain: "ECAudio", code: 11, userInfo: [NSLocalizedDescriptionKey: "No hay una entrada de micrófono disponible."])
             }
-            engine.connect(input, to: engine.mainMixerNode, format: format)
+            let monitorMode=appliedSettings["monitorMode"] as? String ?? "Software"
+            if monitorMode.lowercased().contains("software") {
+                engine.connect(input,to:inputMonitorMixer,format:format)
+            } else {
+                engine.connect(input,to:engine.mainMixerNode,format:format)
+            }
         } else {
             engine.disconnectNodeOutput(input)
         }
