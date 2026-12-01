@@ -79,7 +79,7 @@ function renderMixer(){
     <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
     <div class="logic-knob-val" id="panVal-master">C</div>
     <div class="fader-wrap"><div class="fader-track" id="fTrack-master"><div class="fader-cap" id="fCap-master"></div></div><div class="vu-stereo"><div class="vu"><div class="vu-fill" id="vu-master-L"></div></div><div class="vu"><div class="vu-fill" id="vu-master-R"></div></div></div></div>
-    <div class="ms-row"><button class="ms" id="m-master" onclick="toggleMS('m-master')">M</button><button class="ms">Bnc</button></div>
+    <div class="ms-row"><button class="ms" id="m-master" onclick="toggleMS('m-master')">M</button><button class="ms" type="button" onclick="bounceProject()" title="Exportar mezcla completa">Bnc</button></div>
     <div class="ch-bottom">Stereo Out</div>
   </div>
   <div class="add-btn" onclick="addTrack()">+<span style="font-size:11px">Añadir<br>pista</span></div>`;
@@ -141,6 +141,7 @@ function back(){pos=Math.max(0,pos-80);}
 function importTrackAudio(trackID){sendAudio('importAudio',{trackID:String(trackID)});}
 function toggleLoop(){try{window.parent.toggleLoop?.();}catch(_){}}
 function closeMixer(){try{window.parent.__ecAudioSend?.('toggleMixer');}catch(_){}}
+function bounceProject(){sendAudio('bounceProject');}
 function openMixerSettings(){try{window.parent.__ecAudioSend?.('showSettings');}catch(_){}}
 function openMixerPlugins(){try{window.parent.ecOpenPlugins?.();window.parent.postMessage({source:'ecMixer',type:'openPlugins'},'*');}catch(_){}}
 function toggleAuxReverb(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('auxReverb',{enabled});}
