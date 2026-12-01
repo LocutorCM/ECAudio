@@ -22,6 +22,8 @@ final class ECAudioEngine {
     private var recordingURL: URL?
     private var recordingTrackID: String?
     private var isRecording = false
+    private var masterVolume: Float = 0.85
+    private var masterMuted = false
     var onRecordingFinished: ((String, String) -> Void)?
 
     init() {
@@ -96,7 +98,17 @@ final class ECAudioEngine {
     }
 
     func setMasterVolume(_ value: Float) {
-        engine.mainMixerNode.outputVolume = max(0, min(1.5, value))
+        masterVolume = max(0, min(1.5, value))
+        engine.mainMixerNode.outputVolume = masterMuted ? 0 : masterVolume
+    }
+
+    func setMasterPan(_ value: Float) {
+        engine.mainMixerNode.pan = max(-1, min(1, value))
+    }
+
+    func setMasterMuted(_ muted: Bool) {
+        masterMuted = muted
+        engine.mainMixerNode.outputVolume = muted ? 0 : masterVolume
     }
 
     func startRecording(trackID: String) throws {
