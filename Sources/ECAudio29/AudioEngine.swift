@@ -55,6 +55,7 @@ final class ECAudioEngine {
     private var isPlaying = false
     var onRecordingFinished: ((String, String, String, Double) -> Void)?
     var onRecordingLevel: ((Float) -> Void)?
+    var onOutputLevel: ((Float, Float) -> Void)?
 
     private var appliedSettings: [String: Any] = [:]
 
@@ -152,6 +153,17 @@ final class ECAudioEngine {
         engine.connect(masterEQ, to: masterLimiter, format: nil)
         engine.connect(masterLimiter, to: engine.outputNode, format: nil)
         engine.mainMixerNode.outputVolume = 0.85
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+            guard let self, let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
+            let count = Int(buffer.frameLength), channelCount = Int(buffer.format.channelCount)
+            func rms(_ channel: Int) -> Float {
+                let index = min(max(0, channel), max(0, channelCount - 1))
+                var sum: Float = 0
+                for frame in 0..<count { sum += channels[index][frame] * channels[index][frame] }
+                return sqrt(sum / Float(count))
+            }
+            self.onOutputLevel?(min(1, rms(0) * 4), min(1, rms(channelCount > 1 ? 1 : 0) * 4))
+        }
     }
 
     func importAudio(url: URL, trackID: String) throws {
