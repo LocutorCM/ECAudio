@@ -41,6 +41,7 @@ final class ECAudioEngine {
     private var recordingChannels = "Estéreo"
     private var configuredSampleRate: Double = 44100
     private var lowLatencyEnabled = false
+    private var highPrecisionEnabled = false
     private var masterVolume: Float = 0.85
     private var masterMuted = false
     private var auxVolume: Float = 1
@@ -97,6 +98,7 @@ final class ECAudioEngine {
         recordingChannels = settings["recordChannels"] as? String ?? recordingChannels
         configuredSampleRate = settings["sampleRate"] as? Double ?? configuredSampleRate
         setLowLatencyMode(settings["swLowLat"] as? Bool ?? false)
+        setHighPrecisionMode(settings["swPrecision"] as? Bool ?? false)
         let wasRunning = engine.isRunning
         if wasRunning { engine.stop() }
         func assignDevice(_ uid: String?, to node: AVAudioIONode) throws {
@@ -165,6 +167,7 @@ final class ECAudioEngine {
     func play(fromSeconds: Double = 0) throws {
         try startEngineIfNeeded()
         isPlaying = true
+        var activePlayers: [AVAudioPlayerNode] = []
         for (id, track) in tracks {
             guard let file = track.file else { continue }
             track.player.stop()
@@ -172,11 +175,14 @@ final class ECAudioEngine {
             let requestedFrame = max(0, min(file.length, AVAudioFramePosition(max(0, fromSeconds) * rate)))
             if loopEnabled {
                 scheduleLoopSegment(for: track.player, file: file, trackID: id, firstFrame: requestedFrame)
+                activePlayers.append(track.player)
             } else if requestedFrame < file.length {
                 track.player.scheduleSegment(file, startingFrame: requestedFrame, frameCount: AVAudioFrameCount(file.length - requestedFrame), at: nil)
+                activePlayers.append(track.player)
             }
-            track.player.play()
         }
+        let commonStart = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.05))
+        activePlayers.forEach { $0.play(at: commonStart) }
     }
 
     private func scheduleLoopSegment(for player: AVAudioPlayerNode, file: AVAudioFile, trackID: String, firstFrame: AVAudioFramePosition? = nil) {
@@ -445,6 +451,11 @@ final class ECAudioEngine {
         tracks[trackID] = track
     }
 
+    func setHighPrecisionMode(_ enabled: Bool) {
+        highPrecisionEnabled = enabled
+        for track in tracks.values { track.timePitch.overlap = enabled ? 16 : 8 }
+    }
+
     func setLowLatencyMode(_ enabled: Bool) {
         lowLatencyEnabled = enabled
         for track in tracks.values {
@@ -662,6 +673,7 @@ final class ECAudioEngine {
         compressor.bypass = true
         let timePitch = AVAudioUnitTimePitch()
         timePitch.pitch = 0
+        timePitch.overlap = highPrecisionEnabled ? 16 : 8
         let mixer = AVAudioMixerNode()
         let sendNode = AVAudioMixerNode()
         sendNode.outputVolume = 0
