@@ -237,12 +237,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 };
               }
               window.ecAudioFileImported = ({name, trackID}) => {
-                const lane = document.getElementById('lane'); if (!lane) return;
-                lane.querySelector('.imported-region')?.remove();
-                const region = document.createElement('div'); region.className='region imported-region';
-                region.style.left='8px'; region.textContent=name || 'Audio importado';
-                lane.appendChild(region);
-                const sub=document.querySelector('.th-sub'); if(sub)sub.textContent='Audio importado • '+(name||'archivo');
+                const id = String(trackID || '1');
+                const lane = document.querySelector('.track-head[data-track-id="' + id + '"] .lane') || document.getElementById('lane');
+                if (!lane) return;
+                const live = lane.querySelector('.live-recording-region');
+                if (live) {
+                  live.classList.remove('live-recording-region');
+                  live.classList.add('imported-region');
+                  const caption = live.querySelector('small');
+                  if (caption) caption.textContent = name || 'Grabación terminada';
+                } else {
+                  const region = document.createElement('div'); region.className='region imported-region';
+                  region.style.left='8px'; region.textContent=name || 'Audio importado';
+                  lane.appendChild(region);
+                }
+                const row = lane.closest('.track-head');
+                const sub=row?.querySelector('.th-sub'); if(sub)sub.textContent='Audio • '+(name||'archivo');
               };
               window.ecAudioRecordingFinished = ({name, path}) => {
                 ecRecording=false; document.getElementById('btnRec')?.classList.remove('on-rec');
