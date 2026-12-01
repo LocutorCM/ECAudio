@@ -201,6 +201,16 @@ final class ECAudioEngine {
         masterEQ.bypass = true
         masterLimiter.bypass = true
         engine.connect(auxMixer, to: auxReverb, format: nil)
+        auxMixer.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
+            guard let self, let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
+            let count = Int(buffer.frameLength), channelCount = Int(buffer.format.channelCount)
+            guard channelCount > 0 else { return }
+            var sum: Float = 0
+            for channel in 0..<channelCount {
+                for frame in 0..<count { sum += channels[channel][frame] * channels[channel][frame] }
+            }
+            self.onTrackLevel?("aux", min(1, sqrt(sum / Float(count * channelCount)) * 4))
+        }
         engine.connect(auxReverb, to: engine.mainMixerNode, format: nil)
         engine.connect(inputMonitorMixer, to: engine.mainMixerNode, format: nil)
         engine.disconnectNodeOutput(engine.mainMixerNode)
