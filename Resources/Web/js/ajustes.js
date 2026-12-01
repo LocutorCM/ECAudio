@@ -132,7 +132,7 @@ function resetDefaults(){
  document.querySelectorAll('.switch[id]').forEach(el=>el.classList.toggle('on',['swMonitor','swLatency','swLowLat','swMetro'].includes(el.id)));
  const metro=rangeFor('Volumen metrónomo');if(metro)metro.value='70';
  if($('outputDevice')&&$('outputDevice').options.length)$('outputDevice').selectedIndex=0;
- if($('inputDevice')&&$('inputDevice').options.length)$('inputDevice').selectedIndex=0;
+ if($('inputDevice')&&$('inputDevice').options.length)$('inputDevice').selectedIndex=$('inputDevice').options.length>1?1:0;
  changeBuffer(2);saveSettings();
 }
 function testAudio(){
