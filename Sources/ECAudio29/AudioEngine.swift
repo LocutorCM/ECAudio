@@ -6,6 +6,7 @@ final class ECAudioEngine {
     private struct Track {
         let player: AVAudioPlayerNode
         let mixer: AVAudioMixerNode
+        let sendNode: AVAudioMixerNode
         let equalizer: AVAudioUnitEQ
         let compressor: AVAudioUnitEffect
         let timePitch: AVAudioUnitTimePitch
@@ -20,6 +21,7 @@ final class ECAudioEngine {
     }
 
     private let engine = AVAudioEngine()
+    private let auxMixer = AVAudioMixerNode()
     private var tracks: [String: Track] = [:]
     private var recordingFile: AVAudioFile?
     private var recordingURL: URL?
@@ -35,6 +37,8 @@ final class ECAudioEngine {
     var onRecordingLevel: ((Float) -> Void)?
 
     init() {
+        engine.attach(auxMixer)
+        engine.connect(auxMixer, to: engine.mainMixerNode, format: nil)
         engine.mainMixerNode.outputVolume = 0.85
     }
 
@@ -42,7 +46,7 @@ final class ECAudioEngine {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
+        tracks[trackID] = Track(player: track.player, mixer: track.mixer, sendNode: track.sendNode, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
         try startEngineIfNeeded()
     }
 
@@ -134,6 +138,16 @@ final class ECAudioEngine {
         var track = makeTrackIfNeeded(trackID)
         track.timePitch.pitch = max(-1200, min(1200, value * 100))
         tracks[trackID] = track
+    }
+
+    func setSendLevel(_ value: Float, trackID: String) {
+        var track = makeTrackIfNeeded(trackID)
+        track.sendNode.outputVolume = max(0, min(1.5, value))
+        tracks[trackID] = track
+    }
+
+    func setAuxVolume(_ value: Float) {
+        auxMixer.outputVolume = max(0, min(1.5, value))
     }
 
     func setVolume(_ value: Float, trackID: String) {
@@ -273,17 +287,22 @@ final class ECAudioEngine {
         let timePitch = AVAudioUnitTimePitch()
         timePitch.pitch = 0
         let mixer = AVAudioMixerNode()
+        let sendNode = AVAudioMixerNode()
+        sendNode.outputVolume = 0
         engine.attach(player)
         engine.attach(equalizer)
         engine.attach(compressor)
         engine.attach(timePitch)
         engine.attach(mixer)
+        engine.attach(sendNode)
         engine.connect(player, to: equalizer, format: nil)
         engine.connect(equalizer, to: compressor, format: nil)
         engine.connect(compressor, to: timePitch, format: nil)
         engine.connect(timePitch, to: mixer, format: nil)
         engine.connect(mixer, to: engine.mainMixerNode, format: nil)
-        let created = Track(player: player, mixer: mixer, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
+        engine.connect(mixer, to: sendNode, format: nil)
+        engine.connect(sendNode, to: auxMixer, format: nil)
+        let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
         return created
     }
