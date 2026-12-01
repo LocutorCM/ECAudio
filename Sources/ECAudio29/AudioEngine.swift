@@ -301,8 +301,10 @@ final class ECAudioEngine {
         engine.attach(leftPlayer); engine.attach(rightPlayer); engine.attach(leftPitch); engine.attach(rightPitch)
         engine.connect(leftPlayer, to: leftPitch, format: nil); engine.connect(leftPitch, to: track.sourceMixer, format: nil)
         engine.connect(rightPlayer, to: rightPitch, format: nil); engine.connect(rightPitch, to: track.sourceMixer, format: nil)
-        let left = AudioClip(id: leftID, player: leftPlayer, pitchUnit: leftPitch, file: original.file, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds, sourceStartFrame: original.sourceStartFrame, frameCount: AVAudioFrameCount(leftFrames))
-        let right = AudioClip(id: rightID, player: rightPlayer, pitchUnit: rightPitch, file: original.file, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds + Double(leftFrames) / rate, sourceStartFrame: original.sourceStartFrame + leftFrames, frameCount: AVAudioFrameCount(rightFrames))
+        let leftFile = try AVAudioFile(forReading: original.sourceURL)
+        let rightFile = try AVAudioFile(forReading: original.sourceURL)
+        let left = AudioClip(id: leftID, player: leftPlayer, pitchUnit: leftPitch, file: leftFile, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds, sourceStartFrame: original.sourceStartFrame, frameCount: AVAudioFrameCount(leftFrames))
+        let right = AudioClip(id: rightID, player: rightPlayer, pitchUnit: rightPitch, file: rightFile, sourceURL: original.sourceURL, timelineStartSeconds: original.timelineStartSeconds + Double(leftFrames) / rate, sourceStartFrame: original.sourceStartFrame + leftFrames, frameCount: AVAudioFrameCount(rightFrames))
         track.clips.replaceSubrange(index...index, with: [left, right])
         tracks[trackID] = track
         return [leftID, rightID]
