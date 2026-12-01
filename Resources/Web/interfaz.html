@@ -82,5 +82,39 @@ makeFader('fCap1','fTrack1');makeFader('fCap2','fTrack2');
 let mk=document.getElementById('masterKnob'),ms=document.getElementById('masterSlider'),mdrag=false;mk.addEventListener('mousedown',()=>mdrag=true);window.addEventListener('mousemove',e=>{if(!mdrag)return;let r=ms.getBoundingClientRect();let x=Math.max(0,Math.min(r.width-18,e.clientX-r.left));mk.style.left=x+'px';if(master)master.gain.value=x/(r.width-18);});window.addEventListener('mouseup',()=>mdrag=false);
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();togglePlay();}});
 </script>
+
+<style>
+#mixerDock{position:fixed;left:240px;right:0;bottom:12px;height:340px;z-index:80;background:#0b0b10;border:1px solid #343445;border-bottom:0;border-radius:10px 10px 0 0;box-shadow:0 -12px 36px #000b;display:none;overflow:hidden}
+#mixerDock.visible{display:block}
+#mixerDock iframe{width:100%;height:100%;border:0;background:#0a0a0a}
+#mixerDockGrip{height:8px;background:linear-gradient(90deg,#00e5ff,#a100ff,#ff2d95);cursor:ns-resize}
+@media(max-width:900px){#mixerDock{left:0;height:300px}}
+.track-head{min-height:82px}
+.track-head .th-left{resize:vertical}
+.region{cursor:pointer}
+.region.selected{outline:2px solid #fff;box-shadow:0 0 0 3px #00e5ff66}
+</style>
+<div id="mixerDock" aria-label="Mixer inferior">
+  <div id="mixerDockGrip" title="Arrastra para cambiar la altura del Mixer"></div>
+  <iframe id="mixerFrame" src="mixer.html" title="Mixer EC Audio"></iframe>
+</div>
+<script>
+(function(){
+ const dock=document.getElementById('mixerDock'), frame=document.getElementById('mixerFrame'), grip=document.getElementById('mixerDockGrip');
+ window.toggleMixerPanel=function(){dock.classList.toggle('visible');};
+ window.setMixerVisible=function(v){dock.classList.toggle('visible',!!v);};
+ let resizing=false,startY=0,startH=340;
+ grip.addEventListener('mousedown',e=>{resizing=true;startY=e.clientY;startH=dock.getBoundingClientRect().height;e.preventDefault();});
+ window.addEventListener('mousemove',e=>{if(!resizing)return;dock.style.height=Math.max(190,Math.min(window.innerHeight*.72,startH+startY-e.clientY))+'px';});
+ window.addEventListener('mouseup',()=>resizing=false);
+ window.addEventListener('message',e=>{
+   if(e.source!==frame.contentWindow||!e.data||e.data.source!=='ecMixer')return;
+   if(e.data.type==='addTrack') window.ecAddTrackFromMixer&&window.ecAddTrackFromMixer(e.data.track);
+   if(e.data.type==='selectTrack') window.ecSelectTrack&&window.ecSelectTrack(e.data.trackID);
+ });
+ window.ecMixerCommand=(type,payload={})=>frame.contentWindow.postMessage({source:'ecMain',type,payload},'*');
+})();
+</script>
+
 </body>
 </html>
