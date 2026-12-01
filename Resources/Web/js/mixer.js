@@ -368,6 +368,11 @@ function syncProjectFromMain(project,focusBus){
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||!event.data||event.data.source!=='ecMain')return;
   if(event.data.type==='syncProject'){syncProjectFromMain(event.data.payload?.project,event.data.payload?.focusBus);return;}
+  if(event.data.type==='trackLevel'){
+    const id=String(event.data.payload?.trackID||''),level=Math.max(0,Math.min(1,Number(event.data.payload?.level)||0))*100;
+    const meter=document.getElementById('vu-'+id);if(meter)meter.style.height=level+'%';
+    return;
+  }
   if(event.data.type==='transport'){
     const playing=!!event.data.payload?.playing;
     document.getElementById('btnPlay')?.classList.toggle('active-play',playing);
