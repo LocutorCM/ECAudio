@@ -157,6 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     ecPosition = (ecPosition + 3) % 900;
                     const head = document.getElementById('playhead');
                     if (head) head.style.left = ecPosition + 'px';
+                    if (window.ecApplyAutomationAt) window.ecApplyAutomationAt(ecPosition);
                     const bar = document.getElementById('lcdBar');
                     if (bar) bar.textContent = String(Math.floor(ecPosition / 80) + 1).padStart(3, '0') + ' 1 1';
                   }, 60);
