@@ -36,7 +36,7 @@ function renderMixer(){
       <div class="ch-color" style="background:${t.color};box-shadow:0 0 10px ${t.color}"></div>
       <div class="ch-icon" style="border-color:${t.color}">${t.icon}</div>
       <div><div class="ch-name">${t.name}</div><div class="ch-sub">Audio • ${t.input}</div></div>
-      <button class="slot" type="button" onclick="openMixerSettings()" title="Abrir ajustes de audio">Ajuste</button>
+      <button class="slot" type="button" onclick="openMixerPlugins()" title="Insertar Audio Unit">Ajuste</button>
       <button class="slot" type="button" onclick="toggleTrackEQ('${t.id}',this)" title="Activar o desactivar ecualizador">${t.fx}</button>
       <button class="slot cyan" type="button" onclick="openMixerSettings()" title="Configurar entrada">◎ ${t.input}</button>
       <button class="slot dark" type="button" onclick="toggleTrackCompressor('${t.id}',this)" title="Activar o desactivar compresor">Compresor</button>
