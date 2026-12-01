@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const project = {
                   name: (document.getElementById('nombre')?.value || 'Mi proyecto').trim(),
                   templateName: window.elegido || 'Proyecto Vacío',
-                  template: 'empty',
+                  template: ({'Hip Hop Trap':'beats','Pop':'pop','R&B Soul':'rnb','Electrónica':'electronic','Podcast':'podcast','Rock':'rock','Reguetón':'reggaeton','Lo-Fi':'lofi'}[window.elegido] || 'empty'),
                   tempo: Math.max(40, Math.min(300, Number(document.getElementById('bpm')?.value || 120))),
                   key: document.getElementById('tono')?.value || 'Do mayor',
                   createdAt: new Date().toISOString()
@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const icon = selected?.querySelector('.icon')?.textContent?.trim() || '🎵';
                 const project = window.__ecAudioProject || {};
                 const track = {
-                  typeName: window.tipo || selected?.querySelector('b')?.textContent?.trim() || 'Audio',
+                  typeName: (typeof tipo !== 'undefined' ? tipo : selected?.querySelector('b')?.textContent?.trim()) || 'Audio',
                   count: 1,
                   format: 'Mono',
                   icon,
@@ -186,6 +186,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               document.querySelector('.tracks-toolbar > div')?.prepend(importButton);
               const recordArm = document.querySelector('.th-left button:nth-of-type(3)');
               if (recordArm) { recordArm.title='Armar grabación'; recordArm.onclick=()=>{ecArmedTrack='1';recordArm.classList.toggle('r-on');}; }
+              let ecTrackCount = Math.max(1, Number(window.__ecAudioProject?.trackSetup?.count || 1));
+              const addTrackButton = document.querySelector('.empty-area button');
+              if (addTrackButton) {
+                addTrackButton.onclick = () => {
+                  ecTrackCount = Math.min(64, ecTrackCount + 1);
+                  const source = document.querySelector('.track-head');
+                  if (source) {
+                    const copy = source.cloneNode(true);
+                    copy.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+                    const title = copy.querySelector('.th-name'); if (title) title.textContent = 'Audio ' + ecTrackCount;
+                    const subtitle = copy.querySelector('.th-sub'); if (subtitle) subtitle.textContent = 'Audio • Input ' + ecTrackCount;
+                    const buttons = copy.querySelectorAll('.th-left button');
+                    buttons.forEach((button,index) => {
+                      button.onclick = () => {
+                        if (index === 0) { button.classList.toggle('m-on'); ecSend('trackMute',{trackID:String(ecTrackCount),muted:button.classList.contains('m-on')}); }
+                        if (index === 2) { ecArmedTrack=String(ecTrackCount); document.querySelectorAll('.th-left button:nth-of-type(3)').forEach(b=>b.classList.remove('r-on')); button.classList.add('r-on'); }
+                      };
+                    });
+                    copy.addEventListener('click',()=>{ ecArmedTrack=String(ecTrackCount); });
+                    const tracksArea=document.querySelector('.tracks');
+                    const empty=document.querySelector('.empty-area');
+                    if (tracksArea && empty) tracksArea.insertBefore(copy,empty);
+                  }
+                  const project=window.__ecAudioProject || {};
+                  project.trackSetup=project.trackSetup || {typeName:'Audio',format:'Mono'};
+                  project.trackSetup.count=ecTrackCount; project.trackCount=ecTrackCount;
+                  window.__ecAudioProject=project;
+                  try { localStorage.setItem('ecAudio29.project',JSON.stringify(project)); } catch (_) {}
+                  ecSend('saveProject',{project});
+                };
+              }
               window.ecAudioFileImported = ({name, trackID}) => {
                 const lane = document.getElementById('lane'); if (!lane) return;
                 lane.querySelector('.imported-region')?.remove();
