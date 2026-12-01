@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import AudioToolbox
+import CoreAudio
 
 final class ECAudioEngine {
     private struct Track {
@@ -40,6 +41,71 @@ final class ECAudioEngine {
     private var isPlaying = false
     var onRecordingFinished: ((String, String, String) -> Void)?
     var onRecordingLevel: ((Float) -> Void)?
+
+    private var appliedSettings: [String: Any] = [:]
+
+    func availableAudioDevices() -> [String: [[String: String]]] {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &address, 0, nil, &size) == noErr, size > 0 else { return ["input": [], "output": []] }
+        var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, 0, nil, &size, &ids) == noErr else { return ["input": [], "output": []] }
+        var inputs: [[String: String]] = [], outputs: [[String: String]] = []
+        for id in ids {
+            guard let name = deviceString(id, selector: kAudioObjectPropertyName), let uid = deviceString(id, selector: kAudioDevicePropertyDeviceUID) else { continue }
+            var inputAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams, mScope: kAudioDevicePropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
+            var outputAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams, mScope: kAudioDevicePropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
+            var inputSize: UInt32 = 0, outputSize: UInt32 = 0
+            if AudioObjectGetPropertyDataSize(id, &inputAddress, 0, nil, &inputSize) == noErr && inputSize > 0 { inputs.append(["name": name, "uid": uid]) }
+            if AudioObjectGetPropertyDataSize(id, &outputAddress, 0, nil, &outputSize) == noErr && outputSize > 0 { outputs.append(["name": name, "uid": uid]) }
+        }
+        return ["input": inputs.sorted { $0["name", default: ""] < $1["name", default: ""] }, "output": outputs.sorted { $0["name", default: ""] < $1["name", default: ""] }]
+    }
+
+    private func deviceString(_ device: AudioDeviceID, selector: AudioObjectPropertySelector) -> String? {
+        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var value: CFString = "" as CFString
+        var size = UInt32(MemoryLayout<CFString>.size)
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else { return nil }
+        return value as String
+    }
+
+    private func deviceID(for uid: String) -> AudioDeviceID? {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &address, 0, nil, &size) == noErr, size > 0 else { return nil }
+        var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, 0, nil, &size, &ids) == noErr else { return nil }
+        return ids.first { deviceString($0, selector: kAudioDevicePropertyDeviceUID) == uid }
+    }
+
+    func applySettings(_ settings: [String: Any]) throws {
+        appliedSettings.merge(settings) { _, new in new }
+        let wasRunning = engine.isRunning
+        if wasRunning { engine.stop() }
+        func assignDevice(_ uid: String?, to node: AVAudioIONode) throws {
+            guard let uid, !uid.isEmpty, let id = deviceID(for: uid), let unit = node.audioUnit else { return }
+            var selectedID = id
+            let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &selectedID, UInt32(MemoryLayout<AudioDeviceID>.size))
+            guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status), userInfo: [NSLocalizedDescriptionKey: "No se pudo seleccionar el dispositivo de audio."]) }
+        }
+        try assignDevice(settings["outputDevice"] as? String, to: engine.outputNode)
+        try assignDevice(settings["inputDevice"] as? String, to: engine.inputNode)
+        let frameSizes: [UInt32] = [32,64,128,256,512,1024,2048,4096]
+        let index = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
+        let selectedOutput = (settings["outputDevice"] as? String).flatMap { deviceID(for: $0) }
+        if let selectedOutput {
+            var bufferAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyBufferFrameSize, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            var frames = frameSizes[index]
+            _ = AudioObjectSetPropertyData(selectedOutput, &bufferAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &frames)
+            if let sampleRate = settings["sampleRate"] as? Double {
+                var rateAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+                var rate = sampleRate
+                _ = AudioObjectSetPropertyData(selectedOutput, &rateAddress, 0, nil, UInt32(MemoryLayout<Double>.size), &rate)
+            }
+        }
+        if wasRunning { try engine.start() }
+    }
 
     init() {
         engine.attach(auxMixer)
@@ -188,6 +254,8 @@ final class ECAudioEngine {
         track.outputGroup = group
         tracks[trackID] = track
     }
+
+    func ensureTrack(_ trackID: String) { _ = makeTrackIfNeeded(trackID) }
 
     func setVolume(_ value: Float, trackID: String) {
         var track = makeTrackIfNeeded(trackID)
