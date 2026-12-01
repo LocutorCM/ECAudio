@@ -621,6 +621,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 var offsets = project["audioOffsets"] as? [String: Double] ?? [:]
                 offsets[trackID] = startSeconds
                 project["audioOffsets"] = offsets
+                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
+                metadata[trackID] = ["name": url.lastPathComponent, "duration": duration, "startSeconds": startSeconds, "path": url.path]
+                project["audioMeta"] = metadata
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
                 self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds)])
             } catch {
@@ -700,8 +703,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
                 var files = project["audioFiles"] as? [String: String] ?? [:]; files[trackID] = path; project["audioFiles"] = files
                 var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets[trackID] = startSeconds; project["audioOffsets"] = offsets
-                UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
                 let duration = Double(file.length)/file.processingFormat.sampleRate
+                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
+                metadata[trackID] = ["name": url.lastPathComponent, "duration": duration, "startSeconds": startSeconds, "path": path]
+                project["audioMeta"] = metadata
+                UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
                 sendToWeb("window.ecAudioFileImported", values: ["path":path,"name":url.lastPathComponent,"trackID":trackID,"duration":String(duration),"startSeconds":String(startSeconds)])
             case "removeTrackAudio":
                 let trackID = payload["trackID"] as? String ?? "1"
