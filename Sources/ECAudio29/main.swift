@@ -357,6 +357,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 }
                 saveMainMixerState();
               };
+              window.toggleAutomationRead=function(trackID,button){
+                const enabled=window.ecToggleAutomation?.(String(trackID))||false;
+                button?.classList.toggle('effect-on',enabled);
+              };
+              document.querySelector('.strip .slot.green')?.classList.toggle('effect-on',(project.automation?.tracks||[]).map(String).includes('1'));
               window.openSettings=()=>ecSend('showSettings');
               window.openMixer=()=>ecSend('toggleMixer');
               window.toggleLoop=()=>window.ecToggleLoop&&window.ecToggleLoop();
