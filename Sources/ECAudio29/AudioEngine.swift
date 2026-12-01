@@ -162,6 +162,10 @@ final class ECAudioEngine {
         auxMixer.outputVolume = muted ? 0 : auxVolume
     }
 
+    func setAuxPan(_ value: Float) {
+        auxMixer.pan = max(-1, min(1, value))
+    }
+
     func setGroup(_ group: String, trackID: String) {
         var track = makeTrackIfNeeded(trackID)
         let destination: AVAudioMixerNode
