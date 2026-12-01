@@ -403,6 +403,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "trackSendLevel": audioEngine.setSendLevel(Float(payload["value"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
             case "trackGroup": audioEngine.setGroup(payload["group"] as? String ?? "Stereo Out", trackID: payload["trackID"] as? String ?? "1")
             case "auxVolume": audioEngine.setAuxVolume(Float(payload["value"] as? Double ?? 1))
+            case "auxPan": audioEngine.setAuxPan(Float(payload["value"] as? Double ?? 0))
             case "trackMute":
                 let trackID = payload["trackID"] as? String ?? "1"
                 if trackID == "master" { audioEngine.setMasterMuted(payload["muted"] as? Bool ?? false) }
