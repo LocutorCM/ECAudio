@@ -113,48 +113,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         case "project":
             pageSpecific = """
               window.crear = function() {
-                const project = {
-                  name: (document.getElementById('nombre')?.value || 'Mi proyecto').trim(),
-                  templateName: window.elegido || 'Proyecto Vacío',
-                  template: ({'Hip Hop Trap':'beats','Pop':'pop','R&B Soul':'rnb','Electrónica':'electronic','Podcast':'podcast','Rock':'rock','Reguetón':'reggaeton','Lo-Fi':'lofi'}[(typeof elegido !== 'undefined' ? elegido : '')] || 'empty'),
-                  tempo: Math.max(40, Math.min(300, Number(document.getElementById('bpm')?.value || 120))),
-                  key: document.getElementById('tono')?.value || 'Do mayor',
-                  createdAt: new Date().toISOString()
+                const name=(document.getElementById('nombre')?.value||'Mi proyecto').trim();
+                const templateName=(typeof elegido!=='undefined'?elegido:'Proyecto Vacío');
+                const template=({'Hip Hop Trap':'beats','Pop':'pop','R&B Soul':'rnb','Electrónica':'electronic','Podcast':'podcast','Rock':'rock','Reguetón':'reggaeton','Lo-Fi':'lofi'}[templateName]||'empty');
+                const project={
+                  name,templateName,template,
+                  tempo:Math.max(40,Math.min(300,Number(document.getElementById('bpm')?.value||120))),
+                  key:document.getElementById('tono')?.value||'Do mayor',
+                  createdAt:new Date().toISOString()
                 };
-                try {
-                  localStorage.setItem('ecAudio29.project', JSON.stringify(project));
-                  localStorage.setItem('ecAudio29.recentProject', JSON.stringify(project));
-                } catch (_) {}
-                window.__ecAudioProject = project;
-                window.__ecAudioSend('showTrackType', {project});
+                window.__ecAudioProject=project;
+                try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));localStorage.setItem('ecAudio29.recentProject',JSON.stringify(project));}catch(_){}
+                window.__ecAudioSend('showTrackType',{project});
               };
-              window.closeWindow = function() { window.__ecAudioSend('showProject'); };
+              window.closeWindow=function(){window.__ecAudioSend('showProject');};
             """
         case "trackType":
             pageSpecific = """
               window.crear = function() {
-                const selected = document.querySelector('.card.sel');
-                const icon = selected?.querySelector('.icon')?.textContent?.trim() || '🎵';
-                const project = window.__ecAudioProject || {};
-                const track = {
-                  typeName: (typeof tipo !== 'undefined' ? tipo : selected?.querySelector('b')?.textContent?.trim()) || 'Audio',
-                  count: 1,
-                  format: 'Mono',
-                  icon,
-                  input: document.querySelector('.opt select')?.value || 'Input 1',
-                  output: document.querySelectorAll('.opt select')[1]?.value || 'Stereo Out',
-                  monitor: !!document.querySelector('.opt input[type=checkbox]')?.checked,
-                  record: !!document.querySelectorAll('.opt input[type=checkbox]')[1]?.checked,
-                  color: document.getElementById('colorPick')?.value || '#00e5ff',
-                  name: (document.getElementById('nombre')?.value || 'Audio 1').trim()
+                const selected=document.querySelector('.card.sel');
+                const typeName=selected?.querySelector('b')?.textContent?.trim()||'Audio';
+                const project=window.__ecAudioProject||{};
+                const checks=Array.from(document.querySelectorAll('.opt input[type=checkbox]'));
+                const selects=Array.from(document.querySelectorAll('.opt select'));
+                const setup={
+                  typeName,
+                  type:({'Audio':'audio','Instrumento Software':'software','Drummer':'drummer','Guitarra':'guitar','Bajo':'bass','Voz':'voice','Teclado':'keyboard','Auxiliar':'aux','Master':'master'}[typeName]||'audio'),
+                  count:1,
+                  format:'Mono',
+                  icon:selected?.querySelector('.icon')?.textContent?.trim()||'🎵',
+                  input:selects[0]?.value||'Input 1',
+                  output:selects[1]?.value||'Stereo Out',
+                  monitor:!!checks[0]?.checked,
+                  record:!!checks[1]?.checked,
+                  color:document.getElementById('colorPick')?.value||'#00e5ff',
+                  name:(document.getElementById('nombre')?.value||typeName+' 1').trim()
                 };
-                project.trackSetup = track;
-                project.trackCount = 1;
-                window.__ecAudioProject = project;
-                try { localStorage.setItem('ecAudio29.project', JSON.stringify(project)); } catch (_) {}
-                window.__ecAudioSend('showInterface', {project});
+                project.trackSetup=setup;project.trackCount=1;
+                window.__ecAudioProject=project;
+                try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
+                window.__ecAudioSend('createTracks',{count:1,trackSetup:setup});
+                window.__ecAudioSend('showInterface',{project});
               };
-              window.closeWindow = function() { window.__ecAudioSend('showProject'); };
+              window.closeWindow=function(){window.__ecAudioSend('showProject');};
             """
         case "interface":
             pageSpecific = """
