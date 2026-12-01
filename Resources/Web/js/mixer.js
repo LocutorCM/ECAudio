@@ -32,12 +32,12 @@ function renderMixer(){
       <div class="ch-color" style="background:${t.color};box-shadow:0 0 10px ${t.color}"></div>
       <div class="ch-icon" style="border-color:${t.color}">${t.icon}</div>
       <div><div class="ch-name">${t.name}</div><div class="ch-sub">Audio • ${t.input}</div></div>
-      <div class="slot">Ajuste</div>
+      <button class="slot" type="button" onclick="openMixerSettings()" title="Abrir ajustes de audio">Ajuste</button>
       <button class="slot" type="button" onclick="toggleTrackEQ('${t.id}',this)" title="Activar o desactivar ecualizador">${t.fx}</button>
-      <div class="slot cyan">◎ ${t.input}</div>
+      <button class="slot cyan" type="button" onclick="openMixerSettings()" title="Configurar entrada">◎ ${t.input}</button>
       <button class="slot dark" type="button" onclick="toggleTrackCompressor('${t.id}',this)" title="Activar o desactivar compresor">Compresor</button>
       <button class="slot orange" type="button" onclick="toggleSend('${t.id}',this)" title="Activar o desactivar envío al Aux">${t.send}</button>
-      <div class="slot">Sal estéreo</div>
+      <button class="slot" type="button" onclick="cycleTrackGroup('${t.id}',this)" title="Cambiar salida">Sal estéreo</button>
       <button class="slot dark" type="button" onclick="cycleTrackGroup('${t.id}',this)">Grupo</button>
       <button class="slot green" type="button" onclick="toggleAutomationRead('${t.id}',this)">Read</button>
       <div class="logic-knob"><div class="logic-knob-ring" id="pan-${t.id}"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:${t.color}"></div></div></div>
@@ -55,7 +55,7 @@ function renderMixer(){
     <div class="ch-color" style="background:#a100ff;box-shadow:0 0 10px #a100ff"></div>
     <div class="ch-icon" style="border-color:#a100ff">🔁</div>
     <div><div class="ch-name">Aux 1</div><div class="ch-sub">Bus • Reverb</div></div>
-    <div class="slot">Ajuste</div><div class="slot">Reverb</div><div class="slot dark">Audio FX</div><div class="slot dark">Grupo</div><div class="slot green">Read</div>
+    <button class="slot" type="button" onclick="openMixerSettings()">Ajuste</button><button class="slot" type="button" onclick="toggleAuxReverb(this)">Reverb</button><button class="slot dark" type="button" onclick="openMixerPlugins()">Audio FX</button><button class="slot dark" type="button" onclick="openMixerSettings()">Grupo</button><div class="slot green">Read</div>
     <div class="logic-knob"><div class="logic-knob-ring" id="pan-aux"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#a100ff"></div></div></div>
     <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
     <div class="logic-knob-val" id="panVal-aux">C</div>
@@ -70,7 +70,7 @@ function renderMixer(){
     <div class="ch-color" style="background:#00e5ff;box-shadow:0 0 10px #00e5ff"></div>
     <div class="ch-icon" style="border-color:#00e5ff">🔊</div>
     <div><div class="ch-name">Stereo Out</div><div class="ch-sub">Master • Salida</div></div>
-    <div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot">Limiter</div><div class="slot dark">Audio FX</div><div class="slot dark">Grupo</div><div class="slot green">Read</div>
+    <button class="slot" type="button" onclick="openMixerSettings()">Ajuste</button><button class="slot" type="button" onclick="toggleMasterEQ(this)">Ecualizador</button><button class="slot" type="button" onclick="toggleMasterLimiter(this)">Limiter</button><button class="slot dark" type="button" onclick="openMixerPlugins()">Audio FX</button><button class="slot dark" type="button" onclick="openMixerSettings()">Grupo</button><div class="slot green">Read</div>
     <div class="logic-knob"><div class="logic-knob-ring" id="pan-master"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#00e5ff"></div></div></div>
     <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
     <div class="logic-knob-val" id="panVal-master">C</div>
@@ -103,33 +103,39 @@ function makeLogicKnob(id,valId,trackId){
 }
 function makeFader(capId,trackId,channelID){let cap=document.getElementById(capId),track=document.getElementById(trackId),drag=false;if(!cap||!track)return;cap.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});window.addEventListener('mousemove',e=>{if(!drag)return;let r=track.getBoundingClientRect();let y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));cap.style.top=y+'px';let gain=1.5*(1-y/(r.height-33));if(channelID==='master')sendAudio('masterVolume',{value:gain});else if(channelID==='aux')sendAudio('auxVolume',{value:gain});else sendAudio('trackVolume',{trackID:String(channelID),value:gain});});window.addEventListener('mouseup',()=>drag=false);}
 const muteState = {};
+let soloTrackID=null;
 function toggleMS(id){
-  const el=document.getElementById(id); if(!el)return;
+  const el=document.getElementById(id);if(!el)return;
   if(id.startsWith('m-')){
-    el.classList.toggle('m-on');
-    const trackID=id.slice(2), muted=el.classList.contains('m-on');
-    muteState[trackID]=muted;
-    if(trackID==='master') sendAudio('masterMute',{muted}); else if(trackID!=='aux') sendAudio('trackMute',{trackID,muted});
-  } else if(id.startsWith('s-')){
-    const trackID=id.slice(2), solo=!el.classList.contains('s-on');
-    document.querySelectorAll('[id^="s-"]').forEach(b=>b.classList.toggle('s-on',solo&&b.id==='s-'+trackID));
-    tracks.forEach(t=>{
-      const shouldMute=solo ? t.id!==trackID : !!muteState[t.id];
-      sendAudio('trackMute',{trackID:t.id,muted:shouldMute});
-      const muteButton=document.getElementById('m-'+t.id);
-      if(muteButton) muteButton.classList.toggle('m-on',shouldMute);
-    });
+    const trackID=id.slice(2),muted=!el.classList.contains('m-on');
+    el.classList.toggle('m-on',muted);muteState[trackID]=muted;
+    if(trackID==='master')sendAudio('masterMute',{muted});else sendAudio('trackMute',{trackID,muted});
+    if(soloTrackID)applySolo();
+  }else if(id.startsWith('s-')){
+    const trackID=id.slice(2);soloTrackID=soloTrackID===trackID?null:trackID;
+    document.querySelectorAll('[id^="s-"]').forEach(b=>b.classList.toggle('s-on',b.id==='s-'+soloTrackID));
+    applySolo();
   }
+}
+function applySolo(){
+  tracks.forEach(t=>{
+    const muted=soloTrackID!==null?(soloTrackID==='aux'||t.id!==soloTrackID):!!muteState[t.id];
+    sendAudio('trackMute',{trackID:t.id,muted});
+    const button=document.getElementById('m-'+t.id);if(button)button.classList.toggle('m-on',muted);
+  });
+  const auxMuted=soloTrackID!==null&&soloTrackID!=='aux';
+  sendAudio('trackMute',{trackID:'aux',muted:auxMuted});
+  document.getElementById('m-aux')?.classList.toggle('m-on',auxMuted||!!muteState.aux);
 }
 function toggleR(id){ document.getElementById(id).classList.toggle('r-on'); }
 let playing=false, rec=false, timer=null, pos=0, armedTrackID='1';
 function sendAudio(action,payload={}){if(window.__ecAudioSend)window.__ecAudioSend(action,payload);else if(window.parent&&window.parent.__ecAudioSend)window.parent.__ecAudioSend(action,payload);}
-function togglePlay(){playing=!playing;document.getElementById('btnPlay')?.classList.toggle('active-play',playing);if(playing){sendAudio('play');timer=setInterval(()=>{pos+=3;if(pos>900)pos=0;const bar=document.getElementById('lcdBar');if(bar)bar.textContent='00'+(Math.floor(pos/80)+1)+' 1 1';},60);}else{clearInterval(timer);sendAudio('stop');}}
-function stop(){playing=false;clearInterval(timer);sendAudio('stop');document.getElementById('btnPlay')?.classList.remove('active-play');pos=0;const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';}
+function togglePlay(){try{if(window.parent.ecToggleTransport){window.parent.ecToggleTransport();return;}}catch(_){}playing=!playing;document.getElementById('btnPlay')?.classList.toggle('active-play',playing);if(playing)sendAudio('play');else sendAudio('stop');}
+function stop(){try{if(window.parent.ecStopTransport){window.parent.ecStopTransport();return;}}catch(_){}playing=false;sendAudio('stop');document.getElementById('btnPlay')?.classList.remove('active-play');pos=0;const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';}
 function toStart(){stop();}
 function back(){pos=Math.max(0,pos-80);}
 function importTrackAudio(trackID){sendAudio('importAudio',{trackID:String(trackID)});}
-function toggleLoop(){try{window.parent.toggleLoop?.();}catch(_){}}
+function toggleLoop(){try{window.parent.toggleLoop?.();}catch(_){}}\nfunction closeMixer(){try{window.parent.__ecAudioSend?.('toggleMixer');}catch(_){}}\nfunction openMixerSettings(){try{window.parent.__ecAudioSend?.('showSettings');}catch(_){}}\nfunction openMixerPlugins(){try{window.parent.ecOpenPlugins?.();window.parent.postMessage({source:'ecMixer',type:'openPlugins'},'*');}catch(_){}}\nfunction toggleAuxReverb(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('auxReverb',{enabled});}\nfunction toggleMasterEQ(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('masterEQ',{enabled});}\nfunction toggleMasterLimiter(button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('masterLimiter',{enabled});}
 function toggleAutomationRead(trackID,button){
   let active=!button.classList.contains('effect-on');
   try{active=window.parent.ecToggleAutomation(String(trackID));}catch(_){}
@@ -155,7 +161,7 @@ function toggleInputMonitor(trackID,button){
 }
 function toggleTrackEQ(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackEQ',{trackID:String(trackID),enabled});}
 function toggleTrackCompressor(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackCompressor',{trackID:String(trackID),enabled});}
-function toggleRec(){rec=!rec;document.getElementById('btnRec')?.classList.toggle('active-rec',rec);sendAudio(rec?'startRecording':'stopRecording',{trackID:armedTrackID});}
+function toggleRec(){try{if(window.parent.ecToggleRecording){window.parent.ecToggleRecording();return;}}catch(_){}rec=!rec;document.getElementById('btnRec')?.classList.toggle('active-rec',rec);sendAudio(rec?'startRecording':'stopRecording',{trackID:armedTrackID});}
 function toggleR(id){const el=document.getElementById(id);if(!el)return;document.querySelectorAll('[id^="r-"]').forEach(b=>b.classList.remove('r-on'));el.classList.add('r-on');armedTrackID=id.slice(2);document.getElementById('status').textContent='Grabación armada: Audio '+armedTrackID;}
 function persistMixerTracks(){
   try {
@@ -172,13 +178,13 @@ function addTrack(){
   let n=tracks.length+1;
   let icons=['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷','🎧','🎼'];
   let colors=['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'];
-  tracks.push({id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n,fx:'Ecualizador',send:'Send 1'});
+  tracks.push({id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n,fx:'Ecualizador',send:'Send 1'});\n  sendAudio('createTrack',{trackID:String(n)});
   persistMixerTracks();
   renderMixer();
   try{window.parent.postMessage({source:'ecMixer',type:'addTrack',track:{id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n}},'*');}catch(_){}
   document.getElementById('status').textContent='Pista Audio '+n+' añadida • '+tracks.length+' pistas de audio';
 }
-function resetMixer(){ tracks.length=0; [1,2,3,4,5,6,7,8].forEach(i=>{ tracks.push({id:String(i),name:'Audio '+i,icon:['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷'][i-1],color:['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff','#00e5ff','#ff2d95'][i-1],input:'Input '+i,fx:'Ecualizador',send:'Send 1'}); }); persistMixerTracks(); renderMixer(); }
+function resetMixer(){soloTrackID=null;Object.keys(muteState).forEach(k=>delete muteState[k]);sendAudio('resetMixer');document.querySelectorAll('.channel .effect-on').forEach(b=>b.classList.remove('effect-on'));document.querySelectorAll('[id^="m-"]').forEach(b=>b.classList.remove('m-on'));document.querySelectorAll('[id^="s-"]').forEach(b=>b.classList.remove('s-on'));document.getElementById('status').textContent='Mixer restablecido • Se conservaron las pistas del proyecto';renderMixer();}
 function showAll(btn){ setActive(btn); document.querySelectorAll('.channel').forEach(c=>c.style.display='flex'); document.querySelector('.add-btn').style.display='flex'; }
 function showAudio(btn){ setActive(btn); document.querySelectorAll('.channel').forEach(c=>c.style.display=c.dataset.type==='audio'?'flex':'none'); document.querySelector('.add-btn').style.display='none'; }
 function showAux(btn){ setActive(btn); document.querySelectorAll('.channel').forEach(c=>c.style.display=c.dataset.type==='aux'?'flex':'none'); document.querySelector('.add-btn').style.display='none'; }
