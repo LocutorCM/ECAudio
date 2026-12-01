@@ -101,7 +101,7 @@ function makeLogicKnob(id,valId,trackId){
   let val=Number(state.pan||0),dragging=false,startY=0,startVal=val;
   const paint=()=>{el.style.transform='rotate('+(val*1.35)+'deg)';const label=document.getElementById(valId);if(label){label.textContent=val===0?'C':(val<0?Math.round(-val)+'L':Math.round(val)+'R');label.style.color=val===0?'#00e5ff':(val<0?'#00e5ff':'#ff2d95');}};
   paint();
-  el.addEventListener('mousedown',e=>{dragging=true;startY=e.clientY;startVal=val;e.preventDefault();});
+  el.addEventListener('mousedown',e=>{val=Number(state.pan??0);dragging=true;startY=e.clientY;startVal=val;e.preventDefault();});
   window.addEventListener('mousemove',e=>{
     if(!dragging)return;
     val=Math.max(-100,Math.min(100,startVal+(startY-e.clientY)*.8));paint();
@@ -120,7 +120,7 @@ function makeFader(capId,trackId,channelID){
  let drag=false,gain=Number(state.volume??(channelID==='master'?.85:1));
  const paint=()=>{const r=track.getBoundingClientRect();cap.style.top=Math.max(0,Math.min(r.height-33,(1-gain/1.5)*(r.height-33)))+'px';};
  paint();
- cap.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});
+ cap.addEventListener('mousedown',e=>{gain=Number(state.volume??gain);drag=true;e.preventDefault();});
  window.addEventListener('mousemove',e=>{
   if(!drag)return;const r=track.getBoundingClientRect(),y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));
   cap.style.top=y+'px';gain=1.5*(1-y/(r.height-33));state.volume=gain;
@@ -313,10 +313,23 @@ function syncProjectFromMain(project,focusBus){
   }else{
     nextTracks.forEach((t,i)=>Object.assign(tracks[i],t));
   }
-  mixerState=project.mixerState||{tracks:{},aux:{},master:{}};
+  const incoming=project.mixerState||{tracks:{},aux:{},master:{}};
   mixerState.tracks=mixerState.tracks||{};
+  for(const id of Object.keys(mixerState.tracks)){
+    if(!incoming.tracks?.[id])Object.keys(mixerState.tracks[id]).forEach(key=>delete mixerState.tracks[id][key]);
+  }
+  for(const [id,values] of Object.entries(incoming.tracks||{})){
+    const target=mixerState.tracks[id]||(mixerState.tracks[id]={});
+    Object.keys(target).forEach(key=>{if(!(key in values))delete target[key];});
+    Object.assign(target,values);
+  }
   mixerState.aux=mixerState.aux||{};
+  Object.keys(mixerState.aux).forEach(key=>{if(!(key in (incoming.aux||{})))delete mixerState.aux[key];});
+  Object.assign(mixerState.aux,incoming.aux||{});
   mixerState.master=mixerState.master||{};
+  Object.keys(mixerState.master).forEach(key=>{if(!(key in (incoming.master||{})))delete mixerState.master[key];});
+  Object.assign(mixerState.master,incoming.master||{});
+  mixerState.solo=incoming.solo||null;
   soloTrackID=mixerState.solo||null;
   try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
   if(structureChanged)renderMixer();
