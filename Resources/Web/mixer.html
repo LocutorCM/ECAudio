@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EC Audio 29 - Mixer Completo</title>
+
+<link href="css/mixer.css" rel="stylesheet"/></head>
+<body>
+<div class="topbar">
+<div style="display:flex;align-items:center;gap:14px"><div class="traffic"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div><span style="color:#333;font-weight:700">EC Audio 29 - Mixer</span></div>
+<div class="transport">
+<button class="tbtn" onclick="toStart()">⏮</button><button class="tbtn" onclick="back()">⏪</button><button class="tbtn" onclick="stop()">⏹</button><button class="tbtn" id="btnPlay" onclick="togglePlay()">▶</button><button class="tbtn" id="btnRec" onclick="toggleRec()">●</button><button class="tbtn">↻</button>
+<div class="lcd-wrap"><div class="lcd-title">EC Audio 29 - Pistas</div><div class="lcd"><div><b id="lcdBar">001 1 1</b><span>Compás</span></div><div class="sep"></div><div><b>120</b><span>Tempo</span></div><div class="sep"></div><div><b>4/4</b><span>Compás</span></div><div class="sep"></div><div><b>Do may.</b><span>Tono</span></div></div></div>
+</div>
+<div class="right-top"><span>✎</span><span>🎚️</span><span class="pill1234">1234 ⚠</span><span>☰ ▦ 🔍 ⚙️</span></div>
+</div>
+<div class="mixer-toolbar">
+<div><button type="button" onclick="closeMixer()">✕ Cerrar Mixer</button><button class="active" onclick="showAll(this)">Todas</button> <button onclick="showAudio(this)">Audio</button> <button onclick="showAux(this)">Aux</button> <button onclick="showMaster(this)">Master</button>   Edición ▾   Funciones ▾   Visualización ▾</div>
+<div>Ajuste: <b>Inteligente</b>   Arrastre: <b>Sin superpos.</b></div>
+<div><button onclick="addTrack()">+ Añadir pista</button> <button onclick="resetMixer()">↺ Reset</button></div>
+</div>
+<div class="mixer" id="mixer">
+<!-- Se genera con JS abajo para que sean todas iguales -->
+</div>
+<div class="bottom-bar"><span id="status">Listo • 8 pistas de audio + 1 Aux + Stereo Out • Espacio = Play/Stop • Doble clic en rueda = Centro</span><span>CPU 12% • 120 BPM • 4/4</span></div>
+
+<script defer="True" src="js/mixer.js"></script></body>
+</html>

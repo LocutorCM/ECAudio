@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EC Audio 29 - Nueva Pista</title>
+
+<link href="css/tipo-pista.css" rel="stylesheet"/></head>
+<body>
+<div class="window">
+<div class="topbar">
+<div style="display:flex;align-items:center;gap:12px"><div class="traffic"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div><div class="top-title">EC Audio 29 <span>— Nueva Pista</span></div></div>
+<div class="top-actions"><button class="tbtn" onclick="alert('Elige el tipo de pista que quieres crear. Audio es para grabar voz, guitarra, etc.')">?</button><button class="tbtn" onclick="closeWindow()">Cerrar</button></div>
+</div>
+<div class="content">
+<h2>Seleccionar tipo de pista</h2>
+<p>¿Qué quieres grabar o tocar? Elige un tipo, como en Logic Pro X.</p>
+<div class="types">
+<div class="type selected" id="typeAudio" onclick="selectType('audio',this)">
+<div class="type-icon" style="background:linear-gradient(180deg,#003a4a,#001122)">🎤</div>
+<b>Audio</b><span>Grabar voz, guitarra, bajo, etc.</span><span class="badge">RECOMENDADO</span>
+</div>
+<div class="type" id="typeSoftware" onclick="selectType('software',this)">
+<div class="type-icon" style="background:linear-gradient(180deg,#3d0f3d,#220822)">🎹</div>
+<b>Instrumento de software</b><span>Tocar synths y pianos con teclado MIDI</span>
+</div>
+<div class="type" id="typeDrummer" onclick="selectType('drummer',this)">
+<div class="type-icon" style="background:linear-gradient(180deg,#3d2a00,#1a1200)">🥁</div>
+<b>Drummer</b><span>Batería automática que toca por ti</span>
+</div>
+<div class="type" id="typeExternal" onclick="selectType('external',this)">
+<div class="type-icon" style="background:linear-gradient(180deg,#2a2a3a,#111)">🎛️</div>
+<b>MIDI externo</b><span>Controlar un synth o teclado físico</span>
+</div>
+</div>
+<!-- DETALLE AUDIO -->
+<div class="detail" id="detailAudio">
+<h3>🎤 Pista de Audio <span>Entrada • Salida • Formato</span></h3>
+<div class="grid2">
+<div class="field"><label>Entrada</label><select id="inputSel" onchange="updatePreview()"><option value="Input 1">Input 1 - Mic / Guitarra</option><option value="Input 2">Input 2 - Mic / Guitarra</option><option value="Input 1+2">Input 1+2 - Estéreo</option><option value="Input 3">Input 3</option><option value="Input 4">Input 4</option><option value="Sin entrada">Sin entrada</option></select></div>
+<div class="field"><label>Salida</label><select id="outputSel" onchange="updatePreview()"><option>Sal estéreo - Stereo Out</option><option>Bus 1 - Reverb</option><option>Bus 2 - Delay</option><option>Sin salida</option></select></div>
+<div class="field"><label>Formato</label><div class="radio-group"><div class="radio active" id="radioMono" onclick="setFormat('mono',this)">Mono<small>1 canal • Voz</small></div><div class="radio" id="radioStereo" onclick="setFormat('stereo',this)">Estéreo<small>2 canales • Piano</small></div></div></div>
+<div class="field"><label>Icono de la pista</label><select id="iconSel" onchange="updatePreview()"><option value="🎤">🎤 Micrófono</option><option value="🎸">🎸 Guitarra</option><option value="🎵">🎵 Nota musical</option><option value="🎹">🎹 Piano</option><option value="🥁">🥁 Batería</option><option value="🎻">🎻 Violín</option><option value="🎺">🎺 Trompeta</option></select></div>
+</div>
+<div class="check-row">
+<label><input checked="" id="chkMonitor" type="checkbox"/> Monitoreo activado (escucharte al grabar)</label>
+<label><input checked="" id="chkRec" type="checkbox"/> Preparada para grabar (R rojo)</label>
+<label><input type="checkbox"/> Añadir Ecualizador</label>
+<label><input type="checkbox"/> Añadir Compresor</label>
+</div>
+<div class="preview">
+<div class="preview-icon" id="previewIcon" style="background:linear-gradient(180deg,#003a4a,#001122)">🎤</div>
+<div class="preview-info"><b id="previewTitle">Audio 9 - Micrófono</b><span id="previewSub">Input 1 - Mic / Guitarra • Mono • Sal estéreo</span></div>
+<div style="text-align:right"><div style="font-size:11px;color:#888;margin-bottom:4px">NIVEL DE ENTRADA</div><div class="preview-meter"><div id="previewMeter"></div></div><button class="tbtn" onclick="testInput()" style="margin-top:6px;font-size:11px;padding:5px 10px">🎤 Probar entrada</button></div>
+</div>
+</div>
+<!-- DETALLE SOFTWARE (oculto) -->
+<div class="detail" id="detailSoftware" style="display:none;border-color:#ff2d95;box-shadow:0 0 14px rgba(255,45,149,.2)">
+<h3 style="color:#ff2d95">🎹 Instrumento de software <span>Elige un sonido</span></h3>
+<div class="grid2">
+<div class="field"><label>Instrumento</label><select onchange="updateSoftware(this.value)"><option>Grand Piano</option><option>Electric Piano</option><option>Synth Lead</option><option>808 Bass</option><option>Strings</option><option>Pad</option></select></div>
+<div class="field"><label>Biblioteca</label><select><option>Biblioteca EC Audio</option><option>Logic Legacy</option><option>Mis sonidos</option></select></div>
+</div>
+<div style="margin-top:12px;font-size:12px;color:#ccc">Se creará una pista MIDI con el instrumento cargado. Conecta un teclado MIDI o usa el teclado del Mac para tocar.</div>
+</div>
+<!-- DETALLE DRUMMER -->
+<div class="detail" id="detailDrummer" style="display:none;border-color:#ffe600;box-shadow:0 0 14px rgba(255,230,0,.2)">
+<h3 style="color:#ffe600">🥁 Drummer <span>Batería automática</span></h3>
+<div class="grid2">
+<div class="field"><label>Estilo</label><select><option>Rock</option><option>Hip-Hop / Trap</option><option>Pop</option><option>Electrónica</option><option>Jazz</option></select></div>
+<div class="field"><label>Baterista</label><select><option>Kyle - Rock</option><option>Logan - Trap</option><option>Mason - Pop</option></select></div>
+</div>
+<div style="margin-top:12px;font-size:12px;color:#ccc">Drummer crea una pista de batería que toca sola. Puedes cambiar la intensidad y complejidad después.</div>
+</div>
+<!-- DETALLE EXTERNO -->
+<div class="detail" id="detailExternal" style="display:none;border-color:#a100ff;box-shadow:0 0 14px rgba(160,0,255,.25)">
+<h3 style="color:#a100ff">🎛️ MIDI externo <span>Hardware externo</span></h3>
+<div class="grid2">
+<div class="field"><label>Dispositivo MIDI</label><select><option>Teclado MIDI USB</option><option>Controlador Launchkey</option><option>Synth externo</option></select></div>
+<div class="field"><label>Canal MIDI</label><select><option>Todos</option><option>1</option><option>2</option><option>10 - Batería</option></select></div>
+</div>
+</div>
+<div style="display:flex;gap:10px;align-items:center;margin-top:6px">
+<label style="font-size:12px;color:#ccc">Número de pistas:</label>
+<select id="numTracks" onchange="updatePreview()" style="background:#111;border:1px solid #444;color:#fff;padding:7px 10px;border-radius:6px"><option>1</option><option>2</option><option>4</option><option>8</option></select>
+<label style="font-size:12px;color:#ccc;display:flex;align-items:center;gap:6px"><input checked="" style="accent-color:#00e5ff" type="checkbox"/> Abrir biblioteca al crear</label>
+<label style="font-size:12px;color:#ccc;display:flex;align-items:center;gap:6px"><input style="accent-color:#00e5ff" type="checkbox"/> Crear pista de suma</label>
+</div>
+</div>
+<div class="footer">
+<div class="footer-left"><span>Crear en:</span><select><option>Al final</option><option>Después de la pista seleccionada</option><option>Al principio</option></select><span id="footerInfo">1 pista de Audio • Mono</span></div>
+<div style="display:flex;gap:8px"><button class="btn-cancel" onclick="closeWindow()">Cancelar</button><button class="btn-create" id="btnCreate" onclick="createTrack()">Crear Pista →</button></div>
+</div>
+</div>
+
+<script defer="True" src="js/tipo-pista.js"></script></body>
+</html>

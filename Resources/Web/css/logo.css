@@ -1,0 +1,38 @@
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0a;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.logo{
+  width:340px;height:340px;border-radius:80px;
+  background:linear-gradient(145deg,#1a1a22,#000);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 20px 50px rgba(0,0,0,.8), 0 0 60px rgba(0,229,255,.25), inset 0 1px 0 rgba(255,255,255,.15);
+  display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
+}
+.logo::before{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 30% 20%, rgba(0,229,255,.35), transparent 55%),
+             radial-gradient(circle at 80% 85%, rgba(255,45,149,.30), transparent 50%);
+}
+.logo-inner{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+.logo-ec{
+  font-size:110px;font-weight:900;letter-spacing:-5px;line-height:1;
+  background:linear-gradient(90deg,#00e5ff,#fff,#ff2d95);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  filter:drop-shadow(0 0 16px rgba(0,229,255,.6));
+}
+.logo-audio{
+  font-size:19px;font-weight:800;letter-spacing:7px;color:#fff;
+  background:#ff2d95;padding:7px 16px 7px 23px;border-radius:20px;margin-top:12px;box-shadow:0 0 20px #ff2d95;
+}
+.wave{display:flex;align-items:flex-end;gap:5px;height:44px;margin-top:22px}
+.wave span{width:7px;border-radius:4px;background:linear-gradient(180deg,#00e5ff,#ff2d95);animation:wave 1s ease-in-out infinite}
+.wave span:nth-child(1){height:14px}
+.wave span:nth-child(2){height:30px;animation-delay:.1s}
+.wave span:nth-child(3){height:44px;animation-delay:.2s}
+.wave span:nth-child(4){height:22px;animation-delay:.3s}
+.wave span:nth-child(5){height:36px;animation-delay:.4s}
+.wave span:nth-child(6){height:18px;animation-delay:.5s}
+.wave span:nth-child(7){height:32px;animation-delay:.6s}
+@keyframes wave{0%,100%{transform:scaleY(.6)}50%{transform:scaleY(1)}}
+

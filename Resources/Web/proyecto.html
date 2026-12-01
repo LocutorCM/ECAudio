@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EC Audio 29 - Inicio</title>
+
+<link href="css/proyecto.css" rel="stylesheet"/></head>
+<body>
+<div class="window">
+<div class="topbar">
+<div style="display:flex;align-items:center;gap:12px"><div class="traffic"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div><div class="top-title">EC Audio 29 <span>— Seleccionar Proyecto</span></div></div>
+<div class="top-actions"><button class="tbtn" onclick="alert('Ayuda: Elige una plantilla o abre un proyecto reciente.')">?</button><button class="tbtn" onclick="closeWindow()">Cerrar</button></div>
+</div>
+<div class="tabs">
+<div class="tab active" id="tabNuevo" onclick="showTab('nuevo',this)">Nuevo Proyecto</div>
+<div class="tab" id="tabRecientes" onclick="showTab('recientes',this)">Recientes</div>
+<div class="tab" id="tabPlantillas" onclick="showTab('plantillas',this)">Plantillas</div>
+<div class="tab" onclick="showTab('abrir',this)">Abrir...</div>
+</div>
+<div class="main">
+<div class="sidebar">
+<div class="side-label">Crear</div>
+<div class="side-item active" onclick="setSide(this,'empty')">📄 Vacío <span class="count">5</span></div>
+<div class="side-item" onclick="setSide(this,'audio')">🎵 Audio</div>
+<div class="side-item" onclick="setSide(this,'beats')">🥁 Beats / Hip-Hop</div>
+<div class="side-item" onclick="setSide(this,'electronic')">🎹 Electrónica</div>
+<div class="side-item" onclick="setSide(this,'rock')">🎸 Rock / Banda</div>
+<div class="side-item" onclick="setSide(this,'podcast')">🎙️ Podcast</div>
+<div class="side-label">Mis Proyectos</div>
+<div class="side-item" onclick="setSide(this,'recientes')">🕒 Recientes <span class="count">6</span></div>
+<div class="side-item" onclick="setSide(this,'favoritos')">⭐ Favoritos <span class="count">2</span></div>
+<div class="side-item" onclick="setSide(this,'icloud')">☁️ iCloud Drive</div>
+<div class="side-item" onclick="setSide(this,'mac')">💻 En mi Mac</div>
+<div class="sidebar-footer">EC Audio 29<br/><b>Versión 29.1</b><br/>Motor: Core Audio • 44.1 kHz<br/>Espacio: 128 GB libres</div>
+</div>
+<div class="content" id="contentNuevo">
+<input class="search" oninput="filterCards(this.value)" placeholder="🔍 Buscar plantilla, proyecto..."/>
+<div class="section-title">Empezar rápido <span>Elige una opción</span></div>
+<div class="grid" id="gridPlantillas">
+<div class="card selected" onclick="selectCard(this,'empty','Proyecto Vacío','Empieza desde cero con 1 pista de audio. Ideal para grabar voz o guitarra.','🎵','linear-gradient(180deg,#2a2a3a,#111)')"><div class="card-icon" style="background:linear-gradient(180deg,#2a2a3a,#111)">📄</div><span class="badge blue">RECOMENDADO</span><h4>Proyecto Vacío</h4><p>1 pista de Audio 1, sin efectos. Empieza desde cero.</p></div>
+<div class="card" onclick="selectCard(this,'audio','Grabación de Audio','8 pistas de audio listas para grabar banda completa.','🎤','linear-gradient(180deg,#3d0f3d,#220822)')"><div class="card-icon" style="background:linear-gradient(180deg,#3d0f3d,#220822)">🎤</div><h4>Grabación de Audio</h4><p>8 pistas de audio, entradas 1-8, monitoreo activado.</p></div>
+<div class="card" onclick="selectCard(this,'beats','Beats / Hip-Hop','Drums, bajo 808, pads y 4 pistas de voz. Tempo 140 BPM.','🥁','linear-gradient(180deg,#3d2a00,#1a1200)')"><div class="card-icon" style="background:linear-gradient(180deg,#3d2a00,#1a1200)">🥁</div><span class="badge">NUEVO</span><h4>Beats / Hip-Hop</h4><p>Drums + 808 + pads + 4 voces. Tempo 140 BPM.</p></div>
+<div class="card" onclick="selectCard(this,'electronic','Electrónica','Sintetizadores, drums electrónicos y sidechain listo.','🎹','linear-gradient(180deg,#002a3d,#001122)')"><div class="card-icon" style="background:linear-gradient(180deg,#002a3d,#001122)">🎹</div><h4>Electrónica</h4><p>Synths, drums y sidechain. Tempo 128 BPM.</p></div>
+<div class="card" onclick="selectCard(this,'rock','Rock / Banda','Batería, bajo, 2 guitarras y voz. Todo listo para grabar.','🎸','linear-gradient(180deg,#2a0a0a,#120000)')"><div class="card-icon" style="background:linear-gradient(180deg,#2a0a0a,#120000)">🎸</div><h4>Rock / Banda</h4><p>Batería, bajo, 2 guitarras, voz. Tempo 120 BPM.</p></div>
+<div class="card" onclick="selectCard(this,'podcast','Podcast','2 micrófonos, música de intro y compresión de voz.','🎙️','linear-gradient(180deg,#0a2a1a,#001208)')"><div class="card-icon" style="background:linear-gradient(180deg,#0a2a1a,#001208)">🎙️</div><span class="badge green">POPULAR</span><h4>Podcast</h4><p>2 voces + intro + compresor. Listo para grabar.</p></div>
+</div>
+<div class="section-title">Opciones del proyecto</div>
+<div style="background:#1f1f1f;border:1px solid #333;border-radius:10px;padding:14px">
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<div style="flex:1;min-width:150px"><label style="font-size:11px;color:#888;display:block;margin-bottom:6px">NOMBRE DEL PROYECTO</label><input id="projectName" style="width:100%;background:#111;border:1px solid #444;color:#fff;padding:8px 10px;border-radius:6px;font-size:13px;outline:none" value="Mi Canción 1"/></div>
+<div style="flex:1;min-width:150px"><label style="font-size:11px;color:#888;display:block;margin-bottom:6px">TEMPO</label><select id="tempoSel" style="width:100%;background:#111;border:1px solid #444;color:#fff;padding:8px 10px;border-radius:6px"><option>120 BPM</option><option>140 BPM</option><option>128 BPM</option><option>90 BPM</option><option>100 BPM</option></select></div>
+<div style="flex:1;min-width:150px"><label style="font-size:11px;color:#888;display:block;margin-bottom:6px">TONALIDAD</label><select style="width:100%;background:#111;border:1px solid #444;color:#fff;padding:8px 10px;border-radius:6px"><option>Do mayor</option><option>Sol mayor</option><option>La menor</option><option>Mi menor</option></select></div>
+<div style="flex:1;min-width:150px"><label style="font-size:11px;color:#888;display:block;margin-bottom:6px">COMPÁS</label><select style="width:100%;background:#111;border:1px solid #444;color:#fff;padding:8px 10px;border-radius:6px"><option>4/4</option><option>3/4</option><option>6/8</option></select></div>
+</div>
+<div style="display:flex;gap:16px;margin-top:12px;flex-wrap:wrap;font-size:12px;color:#ccc">
+<label class="check"><input checked="" type="checkbox"/> Crear carpeta de proyecto</label>
+<label class="check"><input checked="" type="checkbox"/> Copiar audio al proyecto</label>
+<label class="check"><input type="checkbox"/> Abrir biblioteca de sonidos</label>
+</div>
+</div>
+</div>
+<div class="content" id="contentRecientes" style="display:none">
+<div class="section-title">Proyectos Recientes <span>6 proyectos</span></div>
+<div class="recent">
+<div class="recent-item selected" onclick="selectRecent(this,'Mi Canción 1','Hace 2 horas • 8 pistas • 120 BPM')"><div class="recent-icon" style="background:linear-gradient(180deg,#3d0f3d,#220822)">🎤</div><div class="recent-info"><b>Mi Canción 1</b><span>En mi Mac / EC Audio / Mi Canción 1</span></div><div class="recent-date">Hace 2 h<br/>8 pistas</div></div>
+<div class="recent-item" onclick="selectRecent(this,'Beat Trap 140','Ayer • 12 pistas • 140 BPM')"><div class="recent-icon" style="background:linear-gradient(180deg,#3d2a00,#1a1200)">🥁</div><div class="recent-info"><b>Beat Trap 140</b><span>iCloud Drive / Beats / Beat Trap 140</span></div><div class="recent-date">Ayer<br/>12 pistas</div></div>
+<div class="recent-item" onclick="selectRecent(this,'Podcast Ep. 12','Hace 3 días • 3 pistas • 44.1 kHz')"><div class="recent-icon" style="background:linear-gradient(180deg,#0a2a1a,#001208)">🎙️</div><div class="recent-info"><b>Podcast Ep. 12</b><span>En mi Mac / Podcast / Ep. 12</span></div><div class="recent-date">Hace 3 d<br/>3 pistas</div></div>
+<div class="recent-item" onclick="selectRecent(this,'Cover Rock','Hace 1 semana • 10 pistas • 120 BPM')"><div class="recent-icon" style="background:linear-gradient(180deg,#2a0a0a,#120000)">🎸</div><div class="recent-info"><b>Cover Rock</b><span>En mi Mac / Rock / Cover Rock</span></div><div class="recent-date">Hace 1 sem<br/>10 pistas</div></div>
+<div class="recent-item" onclick="selectRecent(this,'Demo Voz','Hace 2 semanas • 1 pista • 120 BPM')"><div class="recent-icon" style="background:linear-gradient(180deg,#2a2a3a,#111)">🎵</div><div class="recent-info"><b>Demo Voz</b><span>iCloud Drive / Demos / Demo Voz</span></div><div class="recent-date">Hace 2 sem<br/>1 pista</div></div>
+<div class="recent-item" onclick="selectRecent(this,'Electrónica 128','Hace 3 semanas • 16 pistas • 128 BPM')"><div class="recent-icon" style="background:linear-gradient(180deg,#002a3d,#001122)">🎹</div><div class="recent-info"><b>Electrónica 128</b><span>En mi Mac / Electrónica / Electrónica 128</span></div><div class="recent-date">Hace 3 sem<br/>16 pistas</div></div>
+</div>
+<div style="margin-top:14px;display:flex;gap:8px"><button class="tbtn" onclick="clearRecents()">Borrar recientes</button><button class="tbtn" onclick="alert('Se abrirá el Finder para buscar un proyecto .ecaudio')">Buscar en Finder...</button></div>
+</div>
+<div class="content" id="contentAbrir" style="display:none">
+<div style="text-align:center;padding:40px 20px"><div style="font-size:60px;margin-bottom:12px">📂</div><h3 style="margin-bottom:8px">Abrir Proyecto Existente</h3><p style="color:#aaa;font-size:12.5px;line-height:1.6;margin-bottom:16px">Busca un archivo .ecaudio, .logicx o .wav en tu Mac o iCloud Drive.<br/>También puedes arrastrar el archivo aquí.</p><button class="tbtn" onclick="alert('Se abrirá el Finder')" style="padding:10px 20px;font-size:13px">Examinar...</button><div style="margin-top:20px;font-size:11.5px;color:#888">Formatos compatibles: .ecaudio • .logicx • .wav • .aif • .mp3</div></div>
+</div>
+<div class="detail" id="detailBox">
+<div class="detail-icon" id="detailIcon" style="background:linear-gradient(180deg,#2a2a3a,#111)">📄</div>
+<h3 id="detailTitle">Proyecto Vacío</h3>
+<p id="detailDesc">Empieza desde cero con 1 pista de audio. Ideal para grabar voz o guitarra.</p>
+<div class="detail-row"><span>Pistas</span><b id="detailTracks">1 pista</b></div>
+<div class="detail-row"><span>Tempo</span><b class="cyan">120 BPM</b></div>
+<div class="detail-row"><span>Tonalidad</span><b>Do mayor</b></div>
+<div class="detail-row"><span>Compás</span><b>4/4</b></div>
+<div class="detail-row"><span>Frecuencia</span><b>44.1 kHz</b></div>
+<div class="detail-row"><span>Búfer</span><b class="pink">128 muestras</b></div>
+<div style="margin-top:14px;background:#111;border:1px solid #333;border-radius:8px;padding:10px;font-size:11px;color:#aaa;line-height:1.5">💡 <b style="color:#fff">Consejo:</b> Si es tu primera vez, usa <b style="color:#00e5ff">Proyecto Vacío</b>. Después puedes añadir pistas con el botón +.</div>
+<div style="margin-top:auto;padding-top:14px"><button class="btn-create" onclick="createProject()" style="width:100%">Crear Proyecto →</button><button class="btn-open" onclick="showTab('abrir',document.querySelectorAll('.tab')[3])" style="width:100%;margin-top:8px;background:#333;color:#fff;box-shadow:none">Abrir Existente...</button></div>
+</div>
+</div>
+<div class="footer">
+<div class="footer-left"><span>Guardar en:</span><select><option>En mi Mac / EC Audio</option><option>iCloud Drive / EC Audio</option><option>Escritorio</option><option>Documentos</option></select><label class="check"><input id="chkNoShow" type="checkbox"/> No volver a mostrar al abrir</label></div>
+<div class="footer-right"><button class="btn-cancel" onclick="closeWindow()">Cancelar</button><button class="btn-create" id="btnCreateFooter" onclick="createProject()">Crear</button></div>
+</div>
+</div>
+
+<script defer="True" src="js/proyecto.js"></script></body>
+</html>

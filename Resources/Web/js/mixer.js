@@ -1,0 +1,140 @@
+
+const tracks=[
+{id:'1',name:'Audio 1',icon:'🎵',color:'#00e5ff',input:'Input 1',fx:'Ecualizador',send:'Send 1'},
+{id:'2',name:'Audio 2',icon:'🎤',color:'#ff2d95',input:'Input 2',fx:'Compresor',send:'Send 1'},
+{id:'3',name:'Audio 3',icon:'🎸',color:'#ff9f0a',input:'Input 3',fx:'Amp',send:'Send 2'},
+{id:'4',name:'Audio 4',icon:'🥁',color:'#ffe600',input:'Input 4',fx:'Ecualizador',send:'Send 2'},
+{id:'5',name:'Audio 5',icon:'🎹',color:'#39ff88',input:'Input 5',fx:'Reverb',send:'Send 1'},
+{id:'6',name:'Audio 6',icon:'🎻',color:'#a100ff',input:'Input 6',fx:'Delay',send:'Send 2'},
+{id:'7',name:'Audio 7',icon:'🎺',color:'#00e5ff',input:'Input 7',fx:'Chorus',send:'Send 1'},
+{id:'8',name:'Audio 8',icon:'🎷',color:'#ff2d95',input:'Input 8',fx:'Ecualizador',send:'Send 2'},
+];
+// El Mixer toma la plantilla y la configuración elegida en las pantallas anteriores.
+try {
+  const project = (window.__ecAudioProject || JSON.parse(localStorage.getItem('ecAudio29.project') || '{}'));
+  const setup = project.trackSetup || {};
+  const templateCounts = {empty:1,audio:8,beats:10,electronic:12,rock:6,podcast:3};
+  const count = Math.max(1, Math.min(64, setup.count || templateCounts[project.template] || 1));
+  const icons = ['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷'];
+  const colors = ['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'];
+  tracks.length = 0;
+  for (let i=1;i<=count;i++) tracks.push({id:String(i),name:(setup.typeName==='Audio'?'Audio':(setup.typeName||'Audio'))+' '+i,icon:setup.icon||icons[(i-1)%icons.length],color:colors[(i-1)%colors.length],input:setup.input||('Input '+i),fx:'Ecualizador',send:'Send 1'});
+} catch(e) { console.warn('Se usarán las pistas predeterminadas del Mixer',e); }
+
+let audioCtx=null, master=null, panNodes={};
+function initAudio(){ if(!audioCtx){ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); master=audioCtx.createGain(); master.gain.value=0.8; master.connect(audioCtx.destination); } if(audioCtx.state==='suspended') audioCtx.resume(); }
+function renderMixer(){
+  let html='';
+  tracks.forEach(t=>{
+    html+=`
+    <div class="channel" data-type="audio" data-id="${t.id}">
+      <div class="ch-top"><span>${t.id}</span><span>⚙️</span></div>
+      <div class="ch-color" style="background:${t.color};box-shadow:0 0 10px ${t.color}"></div>
+      <div class="ch-icon" style="border-color:${t.color}">${t.icon}</div>
+      <div><div class="ch-name">${t.name}</div><div class="ch-sub">Audio • ${t.input}</div></div>
+      <div class="slot">Ajuste</div>
+      <div class="slot">${t.fx}</div>
+      <div class="slot cyan">◎ ${t.input}</div>
+      <div class="slot dark">Audio FX</div>
+      <div class="slot orange">${t.send}</div>
+      <div class="slot">Sal estéreo</div>
+      <div class="slot dark">Grupo</div>
+      <div class="slot green">Read</div>
+      <div class="logic-knob"><div class="logic-knob-ring" id="pan-${t.id}"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:${t.color}"></div></div></div>
+      <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
+      <div class="logic-knob-val" id="panVal-${t.id}">C</div>
+      <div class="fader-wrap"><div class="fader-track" id="fTrack-${t.id}"><div class="fader-cap" id="fCap-${t.id}"></div></div><div class="vu"><div class="vu-fill" id="vu-${t.id}"></div></div></div>
+      <div class="ms-row"><button class="ms" id="m-${t.id}" onclick="toggleMS('m-${t.id}')">M</button><button class="ms ${t.id==='1'?'s-on':''}" id="s-${t.id}" onclick="toggleMS('s-${t.id}')">S</button><button class="ms" id="r-${t.id}" onclick="toggleR('r-${t.id}')">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div>
+      <div class="ch-bottom">${t.name}</div>
+    </div>`;
+  });
+  // AUX
+  html+=`
+  <div class="channel" data-type="aux" data-id="aux">
+    <div class="ch-top"><span>Aux</span><span>⚙️</span></div>
+    <div class="ch-color" style="background:#a100ff;box-shadow:0 0 10px #a100ff"></div>
+    <div class="ch-icon" style="border-color:#a100ff">🔁</div>
+    <div><div class="ch-name">Aux 1</div><div class="ch-sub">Bus • Reverb</div></div>
+    <div class="slot">Ajuste</div><div class="slot">Reverb</div><div class="slot dark">Audio FX</div><div class="slot dark">Grupo</div><div class="slot green">Read</div>
+    <div class="logic-knob"><div class="logic-knob-ring" id="pan-aux"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#a100ff"></div></div></div>
+    <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
+    <div class="logic-knob-val" id="panVal-aux">C</div>
+    <div class="fader-wrap"><div class="fader-track" id="fTrack-aux"><div class="fader-cap" id="fCap-aux"></div></div><div class="vu"><div class="vu-fill" id="vu-aux"></div></div></div>
+    <div class="ms-row"><button class="ms" id="m-aux" onclick="toggleMS('m-aux')">M</button><button class="ms" id="s-aux" onclick="toggleMS('s-aux')">S</button></div>
+    <div class="ch-bottom">Aux 1</div>
+  </div>`;
+  // MASTER
+  html+=`
+  <div class="channel master" data-type="master" data-id="master">
+    <div class="ch-top"><span>Master</span><span>⚙️</span></div>
+    <div class="ch-color" style="background:#00e5ff;box-shadow:0 0 10px #00e5ff"></div>
+    <div class="ch-icon" style="border-color:#00e5ff">🔊</div>
+    <div><div class="ch-name">Stereo Out</div><div class="ch-sub">Master • Salida</div></div>
+    <div class="slot">Ajuste</div><div class="slot">Ecualizador</div><div class="slot">Limiter</div><div class="slot dark">Audio FX</div><div class="slot dark">Grupo</div><div class="slot green">Read</div>
+    <div class="logic-knob"><div class="logic-knob-ring" id="pan-master"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:#00e5ff"></div></div></div>
+    <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
+    <div class="logic-knob-val" id="panVal-master">C</div>
+    <div class="fader-wrap"><div class="fader-track" id="fTrack-master"><div class="fader-cap" id="fCap-master"></div></div><div class="vu-stereo"><div class="vu"><div class="vu-fill" id="vu-master-L"></div></div><div class="vu"><div class="vu-fill" id="vu-master-R"></div></div></div></div>
+    <div class="ms-row"><button class="ms" id="m-master" onclick="toggleMS('m-master')">M</button><button class="ms">Bnc</button></div>
+    <div class="ch-bottom">Stereo Out</div>
+  </div>
+  <div class="add-btn" onclick="addTrack()">+<span style="font-size:11px">Añadir<br>pista</span></div>`;
+  document.getElementById('mixer').innerHTML=html;
+  // Activar ruedas y faders para todas
+  [...tracks.map(t=>t.id),'aux','master'].forEach(id=>{ makeLogicKnob('pan-'+id,'panVal-'+id,id); makeFader('fCap-'+id,'fTrack-'+id); });
+}
+function makeLogicKnob(id,valId,trackId){
+  let el=document.getElementById(id); if(!el) return; let val=0, dragging=false, startY=0, startVal=0;
+  el.addEventListener('mousedown',e=>{dragging=true; startY=e.clientY; startVal=val;});
+  window.addEventListener('mousemove',e=>{
+    if(!dragging) return;
+    val=Math.max(-100,Math.min(100,startVal+(startY-e.clientY)*0.8));
+    el.style.transform=`rotate(${val*1.35}deg)`;
+    let txt = val===0 ? 'C' : (val<0 ? Math.round(Math.abs(val))+'L' : Math.round(val)+'R');
+    document.getElementById(valId).textContent=txt;
+    document.getElementById(valId).style.color = val===0 ? '#00e5ff' : (val<0 ? '#00e5ff' : '#ff2d95');
+    if(panNodes[trackId] && audioCtx) panNodes[trackId].pan.value=val/100;
+  });
+  window.addEventListener('mouseup',()=>dragging=false);
+  el.addEventListener('dblclick',()=>{ val=0; el.style.transform=`rotate(0deg)`; document.getElementById(valId).textContent='C'; document.getElementById(valId).style.color='#00e5ff'; });
+}
+function makeFader(capId,trackId){ let cap=document.getElementById(capId), track=document.getElementById(trackId), drag=false; if(!cap) return; cap.addEventListener('mousedown',()=>drag=true); window.addEventListener('mousemove',e=>{ if(!drag) return; let r=track.getBoundingClientRect(); let y=Math.max(0,Math.min(r.height-33,e.clientY-r.top)); cap.style.top=y+'px'; }); window.addEventListener('mouseup',()=>drag=false); }
+function toggleMS(id){ document.getElementById(id).classList.toggle('m-on'); document.getElementById(id).classList.toggle('s-on'); }
+function toggleR(id){ document.getElementById(id).classList.toggle('r-on'); }
+let playing=false, rec=false, timer=null, pos=0, step=0;
+function kick(){ initAudio(); let o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.frequency.setValueAtTime(140,audioCtx.currentTime); o.frequency.exponentialRampToValueAtTime(40,audioCtx.currentTime+0.25); g.gain.setValueAtTime(0.5,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.25); o.connect(g); g.connect(master); o.start(); o.stop(audioCtx.currentTime+0.25); }
+function hihat(){ initAudio(); let len=audioCtx.sampleRate*0.05, buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate), d=buf.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1; let s=audioCtx.createBufferSource(); s.buffer=buf; let f=audioCtx.createBiquadFilter(); f.type='highpass'; f.frequency.value=7000; let g=audioCtx.createGain(); g.gain.setValueAtTime(0.12,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.05); s.connect(f); f.connect(g); g.connect(master); s.start(); }
+function togglePlay(){ initAudio(); playing=!playing; document.getElementById('btnPlay').classList.toggle('active-play',playing); if(playing){ timer=setInterval(()=>{ step++; pos+=3; if(pos>900) pos=0; let bar=Math.floor(pos/80)+1; document.getElementById('lcdBar').textContent='00'+bar+' 1 1'; if(step%8===0) kick(); if(step%4===0) hihat(); [...tracks.map(t=>t.id),'aux'].forEach(id=>{ let el=document.getElementById('vu-'+id); if(el) el.style.height=(Math.random()*60+25)+'%'; }); document.getElementById('vu-master-L').style.height=(Math.random()*60+30)+'%'; document.getElementById('vu-master-R').style.height=(Math.random()*60+30)+'%'; },60);} else { clearInterval(timer); [...tracks.map(t=>t.id),'aux'].forEach(id=>{ let el=document.getElementById('vu-'+id); if(el) el.style.height='6%'; }); document.getElementById('vu-master-L').style.height='6%'; document.getElementById('vu-master-R').style.height='6%'; } }
+function stop(){ playing=false; clearInterval(timer); document.getElementById('btnPlay').classList.remove('active-play'); pos=0; document.getElementById('lcdBar').textContent='001 1 1'; }
+function toStart(){ stop(); }
+function back(){ pos=Math.max(0,pos-80); }
+function toggleRec(){ rec=!rec; document.getElementById('btnRec').classList.toggle('active-rec',rec); }
+function persistMixerTracks(){
+  try {
+    const project=(window.__ecAudioProject || JSON.parse(localStorage.getItem('ecAudio29.project')||'{}'));
+    project.trackSetup=project.trackSetup||{type:'audio',typeName:'Audio',count:1,format:'Mono'};
+    project.trackSetup.count=tracks.length;
+    project.trackCount=tracks.length;
+    window.__ecAudioProject=project;
+    try { localStorage.setItem('ecAudio29.project',JSON.stringify(project)); } catch(_) {}
+    if(window.__ecAudioSend) window.__ecAudioSend('saveProject',{project});
+  } catch(e) { console.warn('No se pudo guardar el número de pistas',e); }
+}
+function addTrack(){
+  let n=tracks.length+1;
+  let icons=['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷','🎧','🎼'];
+  let colors=['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'];
+  tracks.push({id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n,fx:'Ecualizador',send:'Send 1'});
+  persistMixerTracks();
+  renderMixer();
+  document.getElementById('status').textContent='Pista Audio '+n+' añadida • '+tracks.length+' pistas de audio';
+}
+function resetMixer(){ tracks.length=0; [1,2,3,4,5,6,7,8].forEach(i=>{ tracks.push({id:String(i),name:'Audio '+i,icon:['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷'][i-1],color:['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff','#00e5ff','#ff2d95'][i-1],input:'Input '+i,fx:'Ecualizador',send:'Send 1'}); }); persistMixerTracks(); renderMixer(); }
+function showAll(btn){ setActive(btn); document.querySelectorAll('.channel').forEach(c=>c.style.display='flex'); document.querySelector('.add-btn').style.display='flex'; }
+function showAudio(btn){ setActive(btn); document.querySelectorAll('.channel').forEach(c=>c.style.display=c.dataset.type==='audio'?'flex':'none'); document.querySelector('.add-btn').style.display='none'; }
+function showAux(btn){ setActive(btn); document.querySelectorAll('.channel').forEach(c=>c.style.display=c.dataset.type==='aux'?'flex':'none'); document.querySelector('.add-btn').style.display='none'; }
+function showMaster(btn){ setActive(btn); document.querySelectorAll('.channel').forEach(c=>c.style.display=c.dataset.type==='master'?'flex':'none'); document.querySelector('.add-btn').style.display='none'; }
+function setActive(btn){ document.querySelectorAll('.mixer-toolbar button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
+document.addEventListener('keydown',e=>{ if(e.code==='Space' && e.target.tagName!=='BUTTON'){ e.preventDefault(); togglePlay(); }});
+renderMixer();
+

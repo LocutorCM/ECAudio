@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EC Audio 29 - Ajustes de Audio</title>
+
+<link href="css/ajustes.css" rel="stylesheet"/></head>
+<body>
+<div class="topbar">
+<div style="display:flex;align-items:center;gap:12px"><div class="traffic"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div><div class="top-title">EC Audio 29 <span>— Ajustes</span></div></div>
+<div class="top-actions"><button class="tbtn" onclick="resetDefaults()">Restablecer</button><button class="tbtn" onclick="testAudio()">🔊 Probar Audio</button><button class="tbtn primary" onclick="saveSettings()">Guardar</button></div>
+</div>
+<div class="tabs">
+<div class="tab" onclick="setTab(this,'general')">General</div>
+<div class="tab active" onclick="setTab(this,'audio')">Audio</div>
+<div class="tab" onclick="setTab(this,'midi')">MIDI</div>
+<div class="tab" onclick="setTab(this,'avanzado')">Avanzado</div>
+<div class="tab" onclick="setTab(this,'atajos')">Atajos</div>
+</div>
+<div class="main">
+<div class="sidebar">
+<div class="side-label">Ajustes</div>
+<div class="side-item active" onclick="setSide(this)">🔊 Audio</div>
+<div class="side-item" onclick="setSide(this)">🎹 MIDI</div>
+<div class="side-item" onclick="setSide(this)">🎛️ Mezcla</div>
+<div class="side-item" onclick="setSide(this)">💾 Proyecto</div>
+<div class="side-item" onclick="setSide(this)">⌨️ Teclado</div>
+<div class="side-label">Sistema</div>
+<div class="side-item" onclick="setSide(this)">💻 Rendimiento</div>
+<div class="side-item" onclick="setSide(this)">📁 Bibliotecas</div>
+<div class="side-item" onclick="setSide(this)">ℹ️ Acerca de</div>
+<div style="margin-top:auto;padding:16px">
+<div style="background:#111;border:1px solid #333;border-radius:8px;padding:10px;font-size:11px;color:#aaa">EC Audio 29<br/><b style="color:#fff">Versión 29.1</b><br/>Motor: Core Audio<br/>Latencia: <b id="sideLatency" style="color:#00e5ff">5.8 ms</b></div>
+</div>
+</div>
+<div class="content">
+<!-- DISPOSITIVO -->
+<div class="card">
+<h3>Dispositivo de Audio</h3>
+<p>Como en Logic Pro X &gt; Preferencias &gt; Audio &gt; Dispositivos. Elige entrada y salida.</p>
+<div class="row"><div><label>Dispositivo de salida</label><span class="hint">Donde suena el audio</span></div><select id="outputDevice" onchange="updateInfo()"><option>Altavoces MacBook Pro</option><option>AirPods Pro</option><option>Interfaz Focusrite Scarlett 2i2</option><option>Interfaz Universal Audio Apollo</option><option>Monitor HDMI</option></select></div>
+<div class="row"><div><label>Dispositivo de entrada</label><span class="hint">Donde entra tu mic / guitarra</span></div><select id="inputDevice" onchange="updateInfo()"><option>Micrófono MacBook Pro</option><option>Focusrite Scarlett 2i2 - Input 1</option><option>Focusrite Scarlett 2i2 - Input 2</option><option>USB Mic</option><option>Sin entrada</option></select></div>
+<div class="row"><div><label>Controlador</label><span class="hint">Core Audio es el de Logic en Mac</span></div><select><option>Core Audio</option><option>ASIO</option><option>WASAPI</option></select></div>
+<div class="row"><div><label>Modo de monitoreo</label><span class="hint">Escucharte mientras grabas</span></div><div style="display:flex;align-items:center;gap:8px"><span style="font-size:11px;color:#888">Directo</span><div class="switch on" id="swMonitor" onclick="toggleSwitch('swMonitor')"></div><span style="font-size:11px">Software</span></div></div>
+</div>
+<!-- BUFFER - LO QUE PEDISTE -->
+<div class="card">
+<h3>⚡ Tamaño del Búfer de E/S - Buffer</h3>
+<p>Esto es lo que cambia la latencia. Búfer chiquito = menos latencia pero más CPU. Búfer grande = más latencia pero más estable para mezclar.</p>
+<div class="buffer-box">
+<div class="buffer-top"><div><div style="font-size:11px;color:#888">TAMAÑO DEL BÚFER ACTUAL</div><div class="buffer-value"><span id="bufferVal">128</span> <small>muestras</small></div></div><div style="text-align:right"><div style="font-size:11px;color:#888">LATENCIA TOTAL</div><div id="latTotal" style="font-size:20px;font-weight:800;color:#39ff88">5.8 ms</div><div id="latDetail" style="font-size:11px;color:#888">2.9 ms entrada + 2.9 ms salida</div></div></div>
+<input class="buffer-slider" id="bufferSlider" max="7" min="0" oninput="changeBuffer(this.value)" step="1" type="range" value="2"/>
+<div class="buffer-labels"><span>32</span><span>64</span><span>128</span><span>256</span><span>512</span><span>1024</span><span>2048</span><span>4096</span></div>
+<div class="preset-row">
+<button class="preset" onclick="setBufferPreset(0,this)">32 - Ultra baja latencia</button>
+<button class="preset" onclick="setBufferPreset(1,this)">64 - Grabar</button>
+<button class="preset active" id="preset128" onclick="setBufferPreset(2,this)">128 - Recomendado</button>
+<button class="preset" onclick="setBufferPreset(3,this)">256 - Mezclar</button>
+<button class="preset" onclick="setBufferPreset(5,this)">1024 - Mezcla pesada</button>
+</div>
+<div class="latency-grid">
+<div class="lat-box good"><span>Latencia Entrada</span><b id="latIn">2.9 ms</b></div>
+<div class="lat-box good"><span>Latencia Salida</span><b id="latOut">2.9 ms</b></div>
+<div class="lat-box" id="cpuBox"><span>Uso CPU estimado</span><b id="cpuVal">18%</b></div>
+<div class="lat-box"><span>Frecuencia</span><b id="srVal">44.1 kHz</b></div>
+</div>
+<div style="margin-top:12px;font-size:11.5px;color:#ccc">💡 <b style="color:#fff">Consejo Logic:</b> <span id="bufferTip">128 es perfecto para grabar voz y guitarra sin sentir retraso y sin cortes.</span></div>
+</div>
+<div class="row" style="margin-top:14px"><div><label>Tamaño del búfer de E/S</label><span class="hint">También lo puedes cambiar aquí</span></div><select id="bufferSelect" onchange="changeBufferSelect(this.value)"><option value="0">32 muestras</option><option value="1">64 muestras</option><option selected="" value="2">128 muestras</option><option value="3">256 muestras</option><option value="4">512 muestras</option><option value="5">1024 muestras</option><option value="6">2048 muestras</option><option value="7">4096 muestras</option></select></div>
+<div class="row"><div><label>Compensación de latencia</label><span class="hint">Logic compensa el retraso de los plugins</span></div><div class="switch on" id="swLatency" onclick="toggleSwitch('swLatency')"></div></div>
+<div class="row"><div><label>Compensación de latencia de grabación</label><span class="hint">Ajusta la grabación para que caiga en tiempo</span></div><select><option>Automático</option><option>0 muestras</option><option>-100 muestras</option><option>+100 muestras</option></select></div>
+</div>
+<!-- FORMATO -->
+<div class="card">
+<h3>Frecuencia de muestreo y formato</h3>
+<p>Igual que en Logic: 44.1 kHz para música, 48 kHz para video.</p>
+<div class="row"><div><label>Frecuencia de muestreo</label><span class="hint">A mayor frecuencia, más calidad y más CPU</span></div><select id="sampleRate" onchange="updateLatency()"><option selected="" value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option><option value="192000">192 kHz</option></select></div>
+<div class="row"><div><label>Profundidad de bits</label><span class="hint">Calidad del audio grabado</span></div><select><option>24 bits</option><option selected="">32 bits flotante</option><option>16 bits</option></select></div>
+<div class="row"><div><label>Formato de grabación</label><span class="hint">WAV es sin pérdida</span></div><select><option>WAV</option><option>AIFF</option><option>CAF</option></select></div>
+<div class="row"><div><label>Canales</label><span class="hint">Estéreo o mono</span></div><select><option>Estéreo</option><option>Mono</option></select></div>
+</div>
+<!-- PROCESAMIENTO -->
+<div class="card">
+<h3>Procesamiento y Rendimiento</h3>
+<p>Cómo usa Logic tu computadora.</p>
+<div class="row"><div><label>Procesamiento multihilo</label><span class="hint">Usa todos los núcleos</span></div><select><option>Automático</option><option>2 núcleos</option><option>4 núcleos</option><option>8 núcleos</option></select></div>
+<div class="row"><div><label>Modo de baja latencia</label><span class="hint">Apaga plugins pesados al grabar</span></div><div class="switch on" id="swLowLat" onclick="toggleSwitch('swLowLat')"></div></div>
+<div class="row"><div><label>Motor de audio de alta precisión</label><span class="hint">Más calidad, más CPU</span></div><div class="switch" id="swPrecision" onclick="toggleSwitch('swPrecision')"></div></div>
+<div class="row"><div><label>Normalizar al exportar</label><span class="hint">Sube el volumen al exportar</span></div><div class="switch" id="swNorm" onclick="toggleSwitch('swNorm')"></div></div>
+<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:11px;color:#888"><span>Uso de CPU</span><span id="cpuBarLabel">18%</span></div><div class="cpu-bar"><div class="cpu-fill" id="cpuBar"></div></div><div class="meter-row"><div class="meter"><div id="meterL"></div></div><div class="meter"><div id="meterR" style="background:#ff2d95"></div></div></div><div style="font-size:11px;color:#888;margin-top:6px">Medidor L / R - Pulsa "Probar Audio" para verlo moverse</div></div>
+</div>
+<!-- METRONOMO Y OTROS -->
+<div class="card">
+<h3>Metrónomo y Grabación</h3>
+<div class="row"><div><label>Metrónomo activado</label></div><div class="switch on" id="swMetro" onclick="toggleSwitch('swMetro')"></div></div>
+<div class="row"><div><label>Volumen metrónomo</label></div><input max="100" min="0" oninput="document.getElementById('metroVal').textContent=this.value+'%'" type="range" value="70"/><span id="metroVal" style="min-width:40px;text-align:right">70%</span></div>
+<div class="row"><div><label>Cuenta atrás</label></div><select><option>1 compás</option><option>2 compases</option><option>Sin cuenta atrás</option></select></div>
+<div class="row"><div><label>Grabar en modo Punch</label></div><div class="switch" id="swPunch" onclick="toggleSwitch('swPunch')"></div></div>
+</div>
+<div style="text-align:center;padding:8px 0 20px;color:#888;font-size:11.5px">EC Audio 29 • Ajustes independientes • Los cambios se guardan automáticamente</div>
+</div>
+</div>
+<div class="footer"><span>Dispositivo: <b id="footerDevice">Altavoces MacBook Pro</b> • Búfer: <b id="footerBuffer">128 muestras</b> • <b id="footerSR">44.1 kHz</b></span><span id="saveMsg">Sin cambios pendientes</span></div>
+
+<script defer="True" src="js/ajustes.js"></script></body>
+</html>
