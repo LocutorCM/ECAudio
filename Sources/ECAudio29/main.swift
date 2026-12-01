@@ -411,6 +411,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "trackGroup": audioEngine.setGroup(payload["group"] as? String ?? "Stereo Out", trackID: payload["trackID"] as? String ?? "1")
             case "auxVolume": audioEngine.setAuxVolume(Float(payload["value"] as? Double ?? 1))
             case "auxPan": audioEngine.setAuxPan(Float(payload["value"] as? Double ?? 0))
+            case "auxReverb": audioEngine.setAuxReverb(payload["enabled"] as? Bool ?? false)
+            case "masterEQ": audioEngine.setMasterEQEnabled(payload["enabled"] as? Bool ?? false)
+            case "masterLimiter": audioEngine.setMasterLimiterEnabled(payload["enabled"] as? Bool ?? false)
             case "trackMute":
                 let trackID = payload["trackID"] as? String ?? "1"
                 if trackID == "master" { audioEngine.setMasterMuted(payload["muted"] as? Bool ?? false) }
