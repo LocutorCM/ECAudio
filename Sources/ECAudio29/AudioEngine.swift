@@ -200,6 +200,7 @@ final class ECAudioEngine {
     func bounce(to url: URL, completion: @escaping (Result<Void, Error>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
+            var shouldRestartEngine = false
             do {
                 guard !self.isRecording else {
                     throw NSError(domain: "ECAudio", code: 31, userInfo: [NSLocalizedDescriptionKey: "Detén la grabación antes de exportar."])
@@ -261,7 +262,7 @@ final class ECAudioEngine {
                 self.engine.stop()
                 for track in self.tracks.values { track.player.stop() }
                 if self.engine.manualRenderingMode != .realtime { self.engine.disableManualRenderingMode() }
-                try? self.startEngineIfNeeded()
+                if shouldRestartEngine { try? self.engine.start() }
                 DispatchQueue.main.async { completion(.failure(error)) }
             }
         }
