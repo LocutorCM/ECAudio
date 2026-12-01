@@ -151,7 +151,9 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
    const base=document.querySelector('.track-head');if(!base)return;
    const row=base.cloneNode(true);row.dataset.trackId=String(track.id);
    row.querySelector('.th-name').textContent=track.name;
-   row.querySelector('.th-sub').textContent='Audio • '+(track.input||('Input '+track.id));
+   row.querySelector('.th-sub').textContent=(track.typeName||'Audio')+' • '+(track.input||('Input '+track.id));
+   if(track.icon){const icon=row.querySelector('.th-icon');if(icon)icon.textContent=track.icon;}
+   if(track.color){const color=row.querySelector('.th-color');if(color)color.style.background=track.color;}
    const lane=row.querySelector('.lane');if(lane){lane.id='lane-'+track.id;lane.querySelectorAll('.region').forEach(n=>n.remove());}
    row.querySelectorAll('[id]').forEach(n=>{if(n.id!=='lane-'+track.id)n.removeAttribute('id');});
    const empty=document.querySelector('.empty-area');document.querySelector('.tracks').insertBefore(row,empty);
