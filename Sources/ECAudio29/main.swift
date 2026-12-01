@@ -387,7 +387,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   if(prefs.swLowLat)index=Math.min(index,1);
                   offsetSamples=sizes[index];
                 }
-                data.startSeconds=Math.max(0,ecRecordStartPosition*4*60/(80*ecTempo)-offsetSamples/sampleRate);
+                data.startSeconds=Number.isFinite(Number(data.startSeconds))?Math.max(0,Number(data.startSeconds)):Math.max(0,ecRecordStartPosition*4*60/(80*ecTempo)-offsetSamples/sampleRate);
                 window.ecAudioFileImported(data);
                 if(ecRecording&&prefs.swPunch&&ecPlaying){ecRecordActive=false;return;}
                 ecRecording=false;ecRecordActive=false;clearTimeout(ecRecordTimer);document.getElementById('btnRec')?.classList.remove('on-rec');window.ecSetRecordingState?.(false);
