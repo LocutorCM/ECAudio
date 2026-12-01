@@ -591,7 +591,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 ecSend('trackGroup',{trackID:'1',group:next});saveMainMixerState();
               };
               const firstSlots=firstStrip?.querySelectorAll('.slot')||[];
-              bindSlot(firstSlots[0],'Insertar Audio Unit',()=>window.ecOpenPlugins?.());
+              bindSlot(firstSlots[0],'Ajustes de audio',()=>ecSend('showSettings'));
               bindSlot(firstSlots[1],'Activar o desactivar ecualizador',()=>toggleTrackEffect('eq','trackEQ',firstSlots[1]));
               bindSlot(firstSlots[2],'Configurar entrada de audio',()=>ecSend('showSettings'));
               bindSlot(firstSlots[3],'Abrir Audio Units',()=>window.ecOpenPlugins?.());
