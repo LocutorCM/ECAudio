@@ -337,6 +337,11 @@ function syncProjectFromMain(project,focusBus){
   try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
   if(structureChanged)renderMixer();
   hydrateMixerState();
+  const activeAutomation=new Set((project.automation?.tracks||[]).map(String));
+  document.querySelectorAll('.channel').forEach(channel=>{
+    const read=channel.querySelector('button[onclick*="toggleAutomationRead"]');
+    if(read)read.classList.toggle('effect-on',activeAutomation.has(String(channel.dataset.id)));
+  });
   const lcd=document.querySelector('.lcd-wrap .lcd');
   if(lcd){
     const values=lcd.querySelectorAll('div b');
