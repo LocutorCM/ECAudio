@@ -722,11 +722,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 guard let path = clip["path"] as? String, FileManager.default.fileExists(atPath: path) else { continue }
                 let url = URL(fileURLWithPath: path)
                 do {
-                    try audioEngine.importAudio(url: url, trackID: trackID,
+                    let regionID = try audioEngine.importAudio(url: url, trackID: trackID,
                         startSeconds: clip["startSeconds"] as? Double ?? 0,
                         sourceStartSeconds: clip["sourceStartSeconds"] as? Double ?? 0,
                         durationSeconds: clip["duration"] as? Double,
                         regionID: clip["id"] as? String ?? UUID().uuidString)
+                audioEngine.setRegionPitchSemitones(Float(clip["pitch"] as? Double ?? 0), trackID: trackID, regionID: regionID)
                 } catch { NSLog("Could not restore audio region %@: %@", path, error.localizedDescription) }
             }
         }
@@ -877,13 +878,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
                 var files = project["audioFiles"] as? [String: String] ?? [:]; files[trackID] = path; project["audioFiles"] = files
                 var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets[trackID] = startSeconds; project["audioOffsets"] = offsets
-                let region: [String: Any] = ["id": regionID, "name": payload["name"] as? String ?? url.lastPathComponent, "duration": duration, "startSeconds": startSeconds, "sourceStartSeconds": sourceStartSeconds, "path": path]
+                let pitch = payload["pitch"] as? Double ?? 0
+                audioEngine.setRegionPitchSemitones(Float(pitch), trackID: trackID, regionID: regionID)
+                let region: [String: Any] = ["id": regionID, "name": payload["name"] as? String ?? url.lastPathComponent, "duration": duration, "startSeconds": startSeconds, "sourceStartSeconds": sourceStartSeconds, "path": path, "pitch": pitch]
                 var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
                 regions[trackID, default: []].append(region)
                 project["audioRegions"] = regions
                 var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]; metadata[trackID] = region; project["audioMeta"] = metadata
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
-                sendToWeb("window.ecAudioFileImported", values: ["path":path,"name":region["name"] as? String ?? url.lastPathComponent,"trackID":trackID,"duration":String(duration),"startSeconds":String(startSeconds),"sourceStartSeconds":String(sourceStartSeconds),"regionID":regionID])
+                sendToWeb("window.ecAudioFileImported", values: ["path":path,"name":region["name"] as? String ?? url.lastPathComponent,"trackID":trackID,"duration":String(duration),"startSeconds":String(startSeconds),"sourceStartSeconds":String(sourceStartSeconds),"regionID":regionID,"pitch":String(pitch)])
             case "removeAudioRegion":
                 let trackID = payload["trackID"] as? String ?? "1"
                 let regionID = payload["regionID"] as? String ?? ""
@@ -976,7 +979,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 }
             case "setLoop": audioEngine.setLoop(startSeconds: payload["startSeconds"] as? Double ?? 0, endSeconds: payload["endSeconds"] as? Double ?? 1)
             case "clearLoop": audioEngine.clearLoop()
-            case "trackPitch": audioEngine.setPitchSemitones(Float(payload["semitones"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
+            case "trackPitch":
+                let trackID = payload["trackID"] as? String ?? "1"
+                let semitones = Float(payload["semitones"] as? Double ?? 0)
+                if let regionID = payload["regionID"] as? String, !regionID.isEmpty {
+                    audioEngine.setRegionPitchSemitones(semitones, trackID: trackID, regionID: regionID)
+                    var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+                    var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
+                    if var clips = regions[trackID], let index = clips.firstIndex(where: { ($0["id"] as? String) == regionID }) {
+                        clips[index]["pitch"] = Double(semitones); regions[trackID] = clips; project["audioRegions"] = regions
+                        var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]; metadata[trackID] = clips[index]; project["audioMeta"] = metadata
+                        UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+                    }
+                } else { audioEngine.setPitchSemitones(semitones, trackID: trackID) }
             case "trackVolume": audioEngine.setVolume(Float(payload["value"] as? Double ?? 1), trackID: payload["trackID"] as? String ?? "1")
             case "trackSendLevel": audioEngine.setSendLevel(Float(payload["value"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
             case "trackGroup": audioEngine.setGroup(payload["group"] as? String ?? "Stereo Out", trackID: payload["trackID"] as? String ?? "1")
