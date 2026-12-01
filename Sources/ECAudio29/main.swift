@@ -210,9 +210,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const tracksArea = document.querySelector('.tracks');
               const emptyArea = document.querySelector('.empty-area');
               const setup = window.__ecAudioProject?.trackSetup || {};
-              const configureTrackRow = (row, id) => {
+              const configureTrackRow = (row, id, isClone = false) => {
                 row.dataset.trackId = String(id);
-                row.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+                if (isClone) row.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
                 const title = row.querySelector('.th-name');
                 if (title) title.textContent = setup.name && id === 1 ? setup.name : (setup.typeName || 'Audio') + ' ' + id;
                 const subtitle = row.querySelector('.th-sub');
@@ -243,7 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const makeTrackRow = (id) => {
                 if (!firstTrack || !tracksArea || !emptyArea) return;
                 const copy = firstTrack.cloneNode(true);
-                configureTrackRow(copy,id);
+                configureTrackRow(copy,id,true);
                 const title = copy.querySelector('.th-name'); if (title) title.textContent = (setup.typeName || 'Audio') + ' ' + id;
                 const subtitle = copy.querySelector('.th-sub'); if (subtitle) subtitle.textContent = (setup.typeName || 'Audio') + ' • ' + (setup.input || ('Input ' + id)) + ' • ' + (setup.format || 'Mono');
                 tracksArea.insertBefore(copy,emptyArea);
