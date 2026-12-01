@@ -34,7 +34,7 @@ References/ (HTML originales y diseño alternativo de referencia)
 ## Compilación
 El workflow de GitHub Actions está preparado para compilar en `macos-15-intel` cuando se ejecute manualmente o cuando haya cambios en `main`. El workflow copia directamente `Resources/Web` al bundle de macOS; no depende de un ZIP base64 inexistente.
 
-**Importante:** este paquete solo organiza y prepara los archivos fuente. No se ha compilado, ejecutado ni publicado, y no se ha modificado ningún repositorio de GitHub.
+**Importante:** el repositorio se compila mediante GitHub Actions y genera un DMG Intel como artefacto. Una compilación exitosa no equivale a una prueba de ejecución en un Mac físico.
 
 ## Nota sobre funcionalidad
 Se preserva el código HTML/CSS/JavaScript recibido. Algunas acciones de la interfaz son prototipos visuales o demostraciones y todavía no equivalen a un DAW completo con motor de audio multipista, grabación real, plugins o guardado de sesiones.
