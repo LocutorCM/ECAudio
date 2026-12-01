@@ -24,12 +24,33 @@ function toggleMS(id){
   if(id==='m1') { trackState.muted=muted; sendAudio('trackMute',{trackID:'1',muted}); }
 }
 function importAudioFile(){ sendAudio('importAudio'); }
-window.ecAudioFileImported = ({name}) => {
-  const title=document.getElementById('projectTitle'); if(title) title.textContent=(name||'Audio importado')+' — EC Audio 29';
-  const sub=document.querySelector('.th-sub'); if(sub) sub.textContent='Audio importado • '+(name||'archivo');
-  const lane=document.getElementById('lane');
-  if(lane){ lane.querySelector('.audio-region')?.remove(); const region=document.createElement('div'); region.className='audio-region'; region.textContent=name||'Audio'; Object.assign(region.style,{position:'absolute',left:'0',top:'8px',height:'52px',width:'320px',background:'linear-gradient(90deg,#075d69,#0aa6b5)',border:'1px solid #27eaff',borderRadius:'5px',padding:'8px',color:'#fff',overflow:'hidden'}); lane.appendChild(region); }
-};
+function ecRenderImportedRegion(data={}) {
+  const id=String(data.trackID||'1');
+  const row=document.querySelector('.track-head[data-track-id="'+id+'"]')||document.querySelector('.track-head');
+  const targetLane=row?.querySelector('.lane')||document.getElementById('lane');
+  if(!targetLane)return;
+  targetLane.querySelectorAll('.region,.audio-region').forEach(node=>node.remove());
+  const project=window.__ecAudioProject||{};
+  const tempo=Math.max(40,Number(project.tempo)||120);
+  const beats=Number(project.timeSignature?.beats||4);
+  const secondsPerBar=beats*60/tempo;
+  const start=Math.max(0,Number(data.startSeconds)||0);
+  const duration=Math.max(.1,Number(data.duration)||4);
+  const region=document.createElement('div');
+  region.className='region';
+  region.dataset.sourcePath=data.path||'';
+  region.dataset.startSeconds=String(start);
+  region.dataset.duration=String(duration);
+  region.style.left=(start/secondsPerBar*80)+'px';
+  region.style.width=Math.max(36,duration/secondsPerBar*80)+'px';
+  region.innerHTML='<small>'+String(data.name||'Audio importado').replace(/[<>]/g,'')+'</small><div class="wave"></div>';
+  targetLane.appendChild(region);
+  const sub=row?.querySelector('.th-sub');
+  if(sub)sub.textContent='Audio importado • '+(data.name||'archivo');
+  const title=document.getElementById('projectTitle');
+  if(title&&data.name)title.textContent=data.name+' — EC Audio 29';
+}
+window.ecAudioFileImported = data => ecRenderImportedRegion(data||{});
 window.ecAudioRecordingFinished = ({name}) => { rec=false; document.getElementById('btnRec')?.classList.remove('active-rec'); window.ecAudioFileImported({name}); };
 window.ecAudioError = ({message}) => { alert('EC Audio 29: '+message); rec=false; document.getElementById('btnRec')?.classList.remove('active-rec'); };
 function makeLogicKnob(id,valId,isPan,trackID){
@@ -61,5 +82,13 @@ makeLogicKnob('thPan','thPanVal',true,'1');
 makeFader('fCap1','fTrack1','1');makeFader('fCap2','fTrack2','master');
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!['BUTTON','INPUT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();togglePlay();}});
 (function hydrateProject(){
-  try{const project=window.__ecAudioProject||JSON.parse(localStorage.getItem('ecAudio29.project')||'{}');if(project.name){const t=document.getElementById('projectTitle');if(t)t.textContent=project.name+' — EC Audio 29';}if(project.tempo){const t=document.getElementById('tempoValue');if(t)t.textContent=String(project.tempo).replace(/[^0-9]/g,'');}const setup=project.trackSetup;if(setup){const name=(setup.typeName||'Audio')+' 1';const n=document.querySelector('.th-name');if(n)n.textContent=name;const s=document.querySelector('.th-sub');if(s)s.textContent=(setup.typeName||'Audio')+' • '+(setup.input||'Input 1')+' • '+(setup.format||'Mono');}}catch(e){console.warn(e);}
+  try{
+    const project=window.__ecAudioProject||JSON.parse(localStorage.getItem('ecAudio29.project')||'{}');
+    if(project.name){const t=document.getElementById('projectTitle');if(t)t.textContent=project.name+' — EC Audio 29';}
+    if(project.tempo){const t=document.getElementById('tempoValue');if(t)t.textContent=String(project.tempo).replace(/[^0-9]/g,'');}
+    const setup=project.trackSetup;
+    if(setup){const name=(setup.typeName||'Audio')+' 1';const n=document.querySelector('.th-name');if(n)n.textContent=name;const s=document.querySelector('.th-sub');if(s)s.textContent=(setup.typeName||'Audio')+' • '+(setup.input||'Input 1')+' • '+(setup.format||'Mono');}
+    const savedMeta=project.audioMeta||{};
+    Object.entries(savedMeta).forEach(([trackID,meta])=>ecRenderImportedRegion({...meta,trackID}));
+  }catch(e){console.warn(e);}
 })();
