@@ -309,7 +309,11 @@ window.ecAudioRecordingLevel=function(level){
  }
  window.ecAudioUnitsLoaded=function(data){
   try{ecPluginUnits=JSON.parse(data.json||'[]');}catch(_){ecPluginUnits=[];}
-  ecPluginUnits=ecPluginUnits.map(u=>({...u,manufacturerName:u.manufacturer}));
+  ecPluginUnits=ecPluginUnits.map(u=>{
+   const code=parseInt(u.manufacturer,16)||0;
+   const manufacturerName=String.fromCharCode((code>>>24)&255,(code>>>16)&255,(code>>>8)&255,code&255).replace(/[^\\x20-\\x7e]/g,'').trim()||u.manufacturer;
+   return {...u,manufacturerName};
+  });
   ecRenderPluginUnits();
  };
  window.ecAudioPluginLoaded=function(data){
