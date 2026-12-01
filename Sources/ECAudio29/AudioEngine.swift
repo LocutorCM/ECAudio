@@ -35,6 +35,7 @@ final class ECAudioEngine {
     private var loopEnabled = false
     private var loopStartSeconds: Double = 0
     private var loopEndSeconds: Double = 0
+    private var isPlaying = false
     var onRecordingFinished: ((String, String, String) -> Void)?
     var onRecordingLevel: ((Float) -> Void)?
 
@@ -62,6 +63,7 @@ final class ECAudioEngine {
 
     func play() throws {
         try startEngineIfNeeded()
+        isPlaying = true
         for (id, track) in tracks {
             guard let file = track.file else { continue }
             track.player.stop()
@@ -78,13 +80,13 @@ final class ECAudioEngine {
         let end = min(file.length, AVAudioFramePosition(loopEndSeconds * rate))
         guard end > start else { player.scheduleFile(file, at: nil); return }
         player.scheduleSegment(file, startingFrame: start, frameCount: AVAudioFrameCount(end - start), at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak player] _ in
-            guard let self, let player, self.loopEnabled else { return }
+            guard let self, let player, self.loopEnabled, self.isPlaying else { return }
             self.scheduleLoopSegment(for: player, file: file, trackID: trackID)
         }
     }
 
     func stopPlayback() {
-        loopEnabled = false
+        isPlaying = false
         for track in tracks.values { track.player.stop() }
     }
 
