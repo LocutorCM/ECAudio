@@ -44,14 +44,14 @@ select{background:#111;color:#fff;border:1px solid #555;padding:8px;border-radiu
 </div>
 </div>
 <div class="detail"><span id="desc">📄 <b style="color:#fff">Proyecto Vacío</b> - Empieza desde cero, sin pistas.</span><span id="meta">120 BPM • 4/4 • Do mayor</span></div>
-<div class="bottom"><input id="nombre" value="Mi Primer Beat" placeholder="Nombre del proyecto..."><div class="tempo">Tempo <input id="bpm" value="120" type="number"> BPM <select id="tono"><option>Do mayor</option><option>La menor</option><option>Sol mayor</option><option>Re menor</option></select></div><div class="btns"><button class="btn btn2" onclick="cancelar()">Cancelar</button><button class="btn btn1" onclick="crear()">Crear →</button></div></div>
+<div class="bottom"><input id="nombre" value="Mi Primer Beat" placeholder="Nombre del proyecto..."><div class="tempo">Tempo <input id="bpm" value="120" type="number"> BPM <select id="tono"><option>Do mayor</option><option>Do menor</option><option>La menor</option><option>Sol mayor</option><option>Re menor</option><option>Fa menor</option><option>Mi mayor</option><option>Si mayor</option></select></div><div class="btns"><button class="btn btn2" onclick="cancelar()">Cancelar</button><button class="btn btn1" onclick="crear()">Crear →</button></div></div>
 </div>
 <script>
 let elegido='Proyecto Vacío';
 function sel(el,n,bpm){
  document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');elegido=n;
  document.getElementById('bpm').value=bpm;
- const keys={'Proyecto Vacío':'Do mayor','Hip Hop Trap':'La menor','Pop':'Sol mayor','R&B Soul':'La menor','Electrónica':'Re menor','Podcast':'Do mayor','Rock':'Mi mayor','Reguetón':'Re menor','Lo-Fi':'Si mayor'};
+ const keys={'Proyecto Vacío':'Do mayor','Hip Hop Trap':'Do menor','Pop':'Sol mayor','R&B Soul':'La menor','Electrónica':'Fa menor','Podcast':'Do mayor','Rock':'Mi mayor','Reguetón':'Re menor','Lo-Fi':'Si mayor'};
  const tone=document.getElementById('tono');if(tone){const wanted=keys[n];if([...tone.options].some(o=>o.text===wanted))tone.value=wanted;}
  document.getElementById('desc').innerHTML='🎶 <b style="color:#fff">'+n+'</b> - Listo para crear.';
  document.getElementById('meta').textContent=bpm+' BPM • 4/4';
