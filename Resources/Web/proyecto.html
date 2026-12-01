@@ -48,7 +48,14 @@ select{background:#111;color:#fff;border:1px solid #555;padding:8px;border-radiu
 </div>
 <script>
 let elegido='Proyecto Vacío';
-function sel(el,n,bpm){document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');elegido=n;document.getElementById('bpm').value=bpm;document.getElementById('desc').innerHTML='🎶 <b style="color:#fff">'+n+'</b> - Listo para crear.';document.getElementById('meta').textContent=bpm+' BPM • 4/4';}
+function sel(el,n,bpm){
+ document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');elegido=n;
+ document.getElementById('bpm').value=bpm;
+ const keys={'Proyecto Vacío':'Do mayor','Hip Hop Trap':'La menor','Pop':'Sol mayor','R&B Soul':'La menor','Electrónica':'Re menor','Podcast':'Do mayor','Rock':'Mi mayor','Reguetón':'Re menor','Lo-Fi':'Si mayor'};
+ const tone=document.getElementById('tono');if(tone){const wanted=keys[n];if([...tone.options].some(o=>o.text===wanted))tone.value=wanted;}
+ document.getElementById('desc').innerHTML='🎶 <b style="color:#fff">'+n+'</b> - Listo para crear.';
+ document.getElementById('meta').textContent=bpm+' BPM • 4/4';
+}
 function filt(el){document.querySelectorAll('.left div').forEach(d=>d.classList.remove('on'));el.classList.add('on');}
 function setTab(el){document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));el.classList.add('on');}
 function crear(){let n=document.getElementById('nombre').value||'Sin título';let bpm=document.getElementById('bpm').value;alert('Creando: '+n+'\nPlantilla: '+elegido+'\nTempo: '+bpm+' BPM\n¡A producir! 🎶');}
