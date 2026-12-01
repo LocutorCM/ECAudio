@@ -40,7 +40,7 @@ button{cursor:pointer;border:0}
 <body>
 <div class="topbar">
 <div style="display:flex;align-items:center"><div class="traffic"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div><div class="left-tools"><div class="tool">▦</div><div class="tool">◉</div><div class="tool">?</div><div class="tool">▭</div></div></div>
-<div class="transport"><button class="tbtn" onclick="toStart()">⏮</button><button class="tbtn" onclick="back()">⏪</button><button class="tbtn" onclick="stop()">⏹</button><button class="tbtn" id="btnPlay" onclick="togglePlay()">▶</button><button class="tbtn" id="btnRec" onclick="toggleRec()">●</button><button class="tbtn">↻</button><div class="lcd-wrap"><div class="lcd-title" id="projectTitle">EC Audio 29 - Pistas</div><div class="lcd"><div><b id="lcdBar">001 1 1</b><span>Compás Tempo</span></div><div class="sep"></div><div><b id="tempoValue">120</b><span>Tempo</span></div><div class="sep"></div><div><b>4/4</b><span>Compás</span></div><div class="sep"></div><div><b>Do may.</b><span>Tono</span></div></div></div></div>
+<div class="transport"><button class="tbtn" onclick="toStart()">⏮</button><button class="tbtn" onclick="back()">⏪</button><button class="tbtn" onclick="stop()">⏹</button><button class="tbtn" id="btnPlay" onclick="togglePlay()">▶</button><button class="tbtn" id="btnRec" onclick="toggleRec()">●</button><button class="tbtn" id="btnLoop" type="button" title="Activar o desactivar ciclo" onclick="window.ecToggleLoop?.()">↻</button><div class="lcd-wrap"><div class="lcd-title" id="projectTitle">EC Audio 29 - Pistas</div><div class="lcd"><div><b id="lcdBar">001 1 1</b><span>Compás Tempo</span></div><div class="sep"></div><div><b id="tempoValue">120</b><span>Tempo</span></div><div class="sep"></div><div><b>4/4</b><span>Compás</span></div><div class="sep"></div><div><b>Do may.</b><span>Tono</span></div></div></div></div>
 <div class="right-top"><span>✎</span><span>🎚️</span><span>▦</span><span class="pill1234">1234 ⚠</span><div class="master-slider" id="masterSlider"><div class="master-knob" id="masterKnob"></div></div><button class="tool" onclick="openSettings()" title="Ajustes">⚙️</button></div>
 </div>
 <div class="workspace">
@@ -616,6 +616,45 @@ window.ecAudioRecordingLevel=function(level){
  };
 
  ensureRegionTools();
+})();
+</script>
+
+
+<script>
+/* Conexión de controles de la interfaz principal */
+(function(){
+ const send=(action,payload={})=>window.__ecAudioSend?.(action,payload);
+ const tools=document.querySelectorAll('.left-tools .tool');
+ if(tools[0]){tools[0].title='Mostrar u ocultar Inspector';tools[0].onclick=()=>{const p=document.querySelector('.inspector');if(p)p.hidden=!p.hidden;};}
+ if(tools[1]){tools[1].title='Biblioteca de efectos';tools[1].onclick=()=>window.ecOpenPluginsUI?.(window.ecSelectedTrack||'1');}
+ if(tools[2]){tools[2].title='Ayuda y atajos';tools[2].onclick=()=>alert('Atajos de EC Audio 29\\nEspacio: reproducir / detener\\nM: silencio de pista\\nS: solo\\nR: armar grabación\\nI: monitor de entrada\\nDoble clic en una región: editor');}
+ if(tools[3]){tools[3].title='Abrir o cerrar Mixer';tools[3].onclick=()=>window.toggleMixerPanel?.();}
+ window.openMixer=window.openMixer||(()=>window.toggleMixerPanel?.());
+ window.openSettings=window.openSettings||(()=>send('showSettings'));
+ const strips=[...document.querySelectorAll('.channel-area .strip')];
+ const bindSlot=(strip,index,title,fn)=>{
+  const el=strip?.querySelectorAll('.slot')[index];if(!el)return;
+  el.setAttribute('role','button');el.tabIndex=0;el.title=title;el.style.cursor='pointer';
+  el.addEventListener('click',fn);
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}});
+ };
+ const track=()=>String(window.ecSelectedTrack||'1');
+ bindSlot(strips[0],0,'Abrir ajustes de audio',()=>send('showSettings'));
+ bindSlot(strips[0],1,'Activar o desactivar ecualizador',e=>{const on=!e.currentTarget.classList.contains('effect-on');e.currentTarget.classList.toggle('effect-on',on);send('trackEQ',{trackID:track(),enabled:on});});
+ bindSlot(strips[0],2,'Configurar entrada de audio',()=>send('showSettings'));
+ bindSlot(strips[0],3,'Abrir biblioteca de efectos',()=>window.ecOpenPluginsUI?.(track()));
+ bindSlot(strips[0],4,'Activar o desactivar envío',e=>{const on=!e.currentTarget.classList.contains('effect-on');e.currentTarget.classList.toggle('effect-on',on);send('trackSendLevel',{trackID:track(),value:on?.35:0});});
+ bindSlot(strips[0],5,'Cambiar salida de pista',e=>{const opts=['Salida estéreo','Bus 1','Bus 2'];const n=opts.indexOf(e.currentTarget.dataset.output||opts[0]);const next=opts[(n+1)%opts.length];e.currentTarget.dataset.output=next;e.currentTarget.textContent=next;send('trackGroup',{trackID:track(),group:next});});
+ bindSlot(strips[0],6,'Cambiar grupo de pista',e=>{const opts=['Sin grupo','Grupo 1','Grupo 2'];const n=opts.indexOf(e.currentTarget.dataset.group||opts[0]);const next=opts[(n+1)%opts.length];e.currentTarget.dataset.group=next;e.currentTarget.textContent=next;send('trackGroup',{trackID:track(),group:next});});
+ bindSlot(strips[1],0,'Abrir ajustes de salida',()=>send('showSettings'));
+ bindSlot(strips[1],1,'Activar o desactivar ecualizador Master',e=>{const on=!e.currentTarget.classList.contains('effect-on');e.currentTarget.classList.toggle('effect-on',on);send('masterEQ',{enabled:on});});
+ bindSlot(strips[1],2,'Abrir biblioteca de efectos',()=>window.ecOpenPluginsUI?.('master'));
+ bindSlot(strips[1],3,'Activar o desactivar limitador Master',e=>{const on=!e.currentTarget.classList.contains('effect-on');e.currentTarget.classList.toggle('effect-on',on);send('masterLimiter',{enabled:on});});
+ const mute=document.getElementById('m1');if(mute)mute.onclick=()=>{const on=!mute.classList.contains('m-on');mute.classList.toggle('m-on',on);send('trackMute',{trackID:'1',muted:on});};
+ const solo=document.getElementById('s1');if(solo)solo.onclick=()=>{const on=!solo.classList.contains('s-on');solo.classList.toggle('s-on',on);send('trackSolo',{trackID:'1',solo:on});};
+ const masterMute=document.getElementById('m2');if(masterMute)masterMute.onclick=()=>{const on=!masterMute.classList.contains('m-on');masterMute.classList.toggle('m-on',on);send('masterMute',{muted:on});};
+ const bounce=[...document.querySelectorAll('.channel-area .strip .ms')].find(b=>b.textContent.trim()==='Bnc');
+ if(bounce)bounce.onclick=()=>send('bounceProject');
 })();
 </script>
 
