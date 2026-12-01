@@ -24,6 +24,7 @@ final class ECAudioEngine {
     private var isRecording = false
     private var masterVolume: Float = 0.85
     private var masterMuted = false
+    private var inputMonitoringEnabled = false
     var onRecordingFinished: ((String, String, String) -> Void)?
 
     init() {
@@ -109,6 +110,22 @@ final class ECAudioEngine {
     func setMasterMuted(_ muted: Bool) {
         masterMuted = muted
         engine.mainMixerNode.outputVolume = muted ? 0 : masterVolume
+    }
+
+    func setInputMonitoring(_ enabled: Bool) throws {
+        guard inputMonitoringEnabled != enabled else { return }
+        try startEngineIfNeeded()
+        let input = engine.inputNode
+        if enabled {
+            let format = input.outputFormat(forBus: 0)
+            guard format.channelCount > 0, format.sampleRate > 0 else {
+                throw NSError(domain: "ECAudio", code: 11, userInfo: [NSLocalizedDescriptionKey: "No hay una entrada de micrófono disponible."])
+            }
+            engine.connect(input, to: engine.mainMixerNode, format: format)
+        } else {
+            engine.disconnectNodeOutput(input)
+        }
+        inputMonitoringEnabled = enabled
     }
 
     func startRecording(trackID: String) throws {
