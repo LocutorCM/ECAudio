@@ -299,8 +299,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 el.addEventListener('dblclick',()=>{value=0;el.style.transform='rotate(0deg)';ecSend(action,{trackID:'1',value:action==='trackPan'?0:1});});
               };
               wireTrackControl('pan1','trackPan',-100,100,0.8);
-              wireTrackControl('thPan','trackPan',-100,100,0.8);
-              wireTrackControl('thVol','trackVolume',-100,100,0.8);
               const firstTrackButtons=document.querySelector('.th-left > div:nth-child(3) > div');
               if(firstTrackButtons){
                 const importOne=document.createElement('button');importOne.className='ms';importOne.type='button';importOne.textContent='＋';importOne.title='Importar audio en Audio 1';
