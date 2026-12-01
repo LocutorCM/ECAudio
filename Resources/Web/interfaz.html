@@ -128,7 +128,7 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
    if(buttons[0]){buttons[0].onclick=()=>{buttons[0].classList.toggle('m-on');send('trackMute',{trackID:id,muted:buttons[0].classList.contains('m-on')});};buttons[0].title='Mute (M)';}
    if(buttons[1]){buttons[1].onclick=()=>{const on=!buttons[1].classList.contains('s-on');document.querySelectorAll('.track-head .th-left .ms:nth-child(2)').forEach((b,i)=>{b.classList.toggle('s-on',on&&trackRows()[i]===row);});trackRows().forEach((r,i)=>{const tid=r.dataset.trackId||String(i+1);const mute=on&&r!==row;const mb=r.querySelector('.th-left .ms');if(mb)mb.classList.toggle('m-on',mute);send('trackMute',{trackID:tid,muted:mute});});};buttons[1].title='Solo (S)';}
    if(buttons[2]){buttons[2].onclick=()=>{trackRows().forEach(r=>r.querySelectorAll('.th-left .ms')[2]?.classList.remove('r-on'));buttons[2].classList.add('r-on');window.ecArmedTrack=id;window.ecSetArmedTrack&&window.ecSetArmedTrack(id);};buttons[2].title='Armar grabación (R)';}
-   if(buttons[3]){buttons[3].onclick=()=>{buttons[3].classList.toggle('i-on');send('inputMonitor',{enabled:buttons[3].classList.contains('i-on')});};buttons[3].title='Monitorizar entrada (I)';}
+   if(buttons[3]){buttons[3].onclick=()=>{buttons[3].classList.toggle('i-on');const active=trackRows().some(r=>r.querySelectorAll('.th-left .ms')[3]?.classList.contains('i-on'));send('inputMonitor',{enabled:active});};buttons[3].title='Monitorizar entrada (I)';}
    const knobs=row.querySelectorAll('.th-knobs .logic-knob-ring');
    knobs.forEach((knob,index)=>{
      if(knob.dataset.wired==='1')return;knob.dataset.wired='1';
