@@ -129,24 +129,30 @@ final class ECAudioEngine {
 
     func clearLoop() { loopEnabled = false }
 
-    func play() throws {
+    func play(fromSeconds: Double = 0) throws {
         try startEngineIfNeeded()
         isPlaying = true
         for (id, track) in tracks {
             guard let file = track.file else { continue }
             track.player.stop()
-            if loopEnabled { scheduleLoopSegment(for: track.player, file: file, trackID: id) }
-            else { track.player.scheduleFile(file, at: nil) }
+            let rate = file.processingFormat.sampleRate
+            let requestedFrame = max(0, min(file.length, AVAudioFramePosition(max(0, fromSeconds) * rate)))
+            if loopEnabled {
+                scheduleLoopSegment(for: track.player, file: file, trackID: id, firstFrame: requestedFrame)
+            } else if requestedFrame < file.length {
+                track.player.scheduleSegment(file, startingFrame: requestedFrame, frameCount: AVAudioFrameCount(file.length - requestedFrame), at: nil)
+            }
             track.player.play()
         }
     }
 
-    private func scheduleLoopSegment(for player: AVAudioPlayerNode, file: AVAudioFile, trackID: String) {
+    private func scheduleLoopSegment(for player: AVAudioPlayerNode, file: AVAudioFile, trackID: String, firstFrame: AVAudioFramePosition? = nil) {
         guard loopEnabled else { return }
         let rate = file.processingFormat.sampleRate
-        let start = AVAudioFramePosition(loopStartSeconds * rate)
+        let loopStart = max(0, AVAudioFramePosition(loopStartSeconds * rate))
+        let start = max(loopStart, min(firstFrame ?? loopStart, AVAudioFramePosition(loopEndSeconds * rate)))
         let end = min(file.length, AVAudioFramePosition(loopEndSeconds * rate))
-        guard end > start else { player.scheduleFile(file, at: nil); return }
+        guard end > start else { return }
         player.scheduleSegment(file, startingFrame: start, frameCount: AVAudioFrameCount(end - start), at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak player] _ in
             guard let self, let player, self.loopEnabled, self.isPlaying else { return }
             self.scheduleLoopSegment(for: player, file: file, trackID: trackID)
