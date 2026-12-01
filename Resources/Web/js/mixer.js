@@ -36,7 +36,7 @@ function renderMixer(){
       <button class="slot" type="button" onclick="toggleTrackEQ('${t.id}',this)" title="Activar o desactivar ecualizador">${t.fx}</button>
       <div class="slot cyan">◎ ${t.input}</div>
       <button class="slot dark" type="button" onclick="toggleTrackCompressor('${t.id}',this)" title="Activar o desactivar compresor">Compresor</button>
-      <div class="slot orange">${t.send}</div>
+      <button class="slot orange" type="button" onclick="toggleSend('${t.id}',this)" title="Activar o desactivar envío al Aux">${t.send}</button>
       <div class="slot">Sal estéreo</div>
       <div class="slot dark">Grupo</div>
       <div class="slot green">Read</div>
@@ -44,7 +44,7 @@ function renderMixer(){
       <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
       <div class="logic-knob-val" id="panVal-${t.id}">C</div>
       <div class="fader-wrap"><div class="fader-track" id="fTrack-${t.id}"><div class="fader-cap" id="fCap-${t.id}"></div></div><div class="vu"><div class="vu-fill" id="vu-${t.id}"></div></div></div>
-      <div class="ms-row"><button class="ms" type="button" onclick="importTrackAudio('${t.id}')" title="Importar audio a esta pista">＋</button><button class="ms" id="m-${t.id}" onclick="toggleMS('m-${t.id}')">M</button><button class="ms" id="s-${t.id}" onclick="toggleMS('s-${t.id}')">S</button><button class="ms" id="r-${t.id}" onclick="toggleR('r-${t.id}')">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div>
+      <div class="ms-row"><button class="ms" type="button" onclick="importTrackAudio('${t.id}')" title="Importar audio a esta pista">＋</button><button class="ms" id="m-${t.id}" onclick="toggleMS('m-${t.id}')">M</button><button class="ms" id="s-${t.id}" onclick="toggleMS('s-${t.id}')">S</button><button class="ms" id="r-${t.id}" onclick="toggleR('r-${t.id}')">R</button><button class="ms" type="button" onclick="toggleInputMonitor('${t.id}',this)" title="Monitoreo de entrada">I</button></div>
       <div class="ch-bottom">${t.name}</div>
     </div>`;
   });
@@ -101,7 +101,7 @@ function makeLogicKnob(id,valId,trackId){
   window.addEventListener('mouseup',()=>dragging=false);
   el.addEventListener('dblclick',()=>{ val=0; el.style.transform=`rotate(0deg)`; document.getElementById(valId).textContent='C'; document.getElementById(valId).style.color='#00e5ff'; if(trackId==='master')sendAudio('masterPan',{value:0});else if(trackId!=='aux')sendAudio('trackPan',{trackID:String(trackId),value:0}); });
 }
-function makeFader(capId,trackId,channelID){let cap=document.getElementById(capId),track=document.getElementById(trackId),drag=false;if(!cap||!track)return;cap.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});window.addEventListener('mousemove',e=>{if(!drag)return;let r=track.getBoundingClientRect();let y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));cap.style.top=y+'px';let gain=1.5*(1-y/(r.height-33));sendAudio(channelID==='master'?'masterVolume':'trackVolume',{trackID:String(channelID),value:gain});});window.addEventListener('mouseup',()=>drag=false);}
+function makeFader(capId,trackId,channelID){let cap=document.getElementById(capId),track=document.getElementById(trackId),drag=false;if(!cap||!track)return;cap.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});window.addEventListener('mousemove',e=>{if(!drag)return;let r=track.getBoundingClientRect();let y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));cap.style.top=y+'px';let gain=1.5*(1-y/(r.height-33));if(channelID==='master')sendAudio('masterVolume',{value:gain});else if(channelID==='aux')sendAudio('auxVolume',{value:gain});else sendAudio('trackVolume',{trackID:String(channelID),value:gain});});window.addEventListener('mouseup',()=>drag=false);}
 const muteState = {};
 function toggleMS(id){
   const el=document.getElementById(id); if(!el)return;
@@ -111,8 +111,8 @@ function toggleMS(id){
     muteState[trackID]=muted;
     if(trackID==='master') sendAudio('masterMute',{muted}); else if(trackID!=='aux') sendAudio('trackMute',{trackID,muted});
   } else if(id.startsWith('s-')){
-    el.classList.toggle('s-on');
-    const trackID=id.slice(2), solo=el.classList.contains('s-on');
+    const trackID=id.slice(2), solo=!el.classList.contains('s-on');
+    document.querySelectorAll('[id^="s-"]').forEach(b=>b.classList.toggle('s-on',solo&&b.id==='s-'+trackID));
     tracks.forEach(t=>{
       const shouldMute=solo ? t.id!==trackID : !!muteState[t.id];
       sendAudio('trackMute',{trackID:t.id,muted:shouldMute});
@@ -129,6 +129,16 @@ function stop(){playing=false;clearInterval(timer);sendAudio('stop');document.ge
 function toStart(){stop();}
 function back(){pos=Math.max(0,pos-80);}
 function importTrackAudio(trackID){sendAudio('importAudio',{trackID:String(trackID)});}
+function toggleSend(trackID,button){
+  const enabled=!button.classList.contains('effect-on');
+  button.classList.toggle('effect-on',enabled);
+  sendAudio('trackSendLevel',{trackID:String(trackID),value:enabled?0.35:0});
+}
+function toggleInputMonitor(trackID,button){
+  const enabled=!button.classList.contains('i-on');
+  button.classList.toggle('i-on',enabled);
+  sendAudio('inputMonitor',{enabled});
+}
 function toggleTrackEQ(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackEQ',{trackID:String(trackID),enabled});}
 function toggleTrackCompressor(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackCompressor',{trackID:String(trackID),enabled});}
 function toggleRec(){rec=!rec;document.getElementById('btnRec')?.classList.toggle('active-rec',rec);sendAudio(rec?'startRecording':'stopRecording',{trackID:armedTrackID});}
