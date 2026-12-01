@@ -625,10 +625,12 @@ window.ecAudioRecordingLevel=function(level){
 (function(){
  const send=(action,payload={})=>window.__ecAudioSend?.(action,payload);
  const tools=document.querySelectorAll('.left-tools .tool');
- if(tools[0]){tools[0].title='Ajustes de audio';tools[0].onclick=()=>send('showSettings');}
- if(tools[1]){tools[1].title='Abrir o cerrar Mixer';tools[1].onclick=()=>window.toggleMixerPanel?.();}
- window.openMixer=()=>window.toggleMixerPanel?.();
- window.openSettings=()=>send('showSettings');
+ if(tools[0]){tools[0].title='Mostrar u ocultar Inspector';tools[0].onclick=()=>{const p=document.querySelector('.inspector');if(p)p.hidden=!p.hidden;};}
+ if(tools[1]){tools[1].title='Biblioteca de efectos';tools[1].onclick=()=>window.ecOpenPluginsUI?.(window.ecSelectedTrack||'1');}
+ if(tools[2]){tools[2].title='Ayuda y atajos';tools[2].onclick=()=>alert('Atajos de EC Audio 29\\nEspacio: reproducir / detener\\nM: silencio de pista\\nS: solo\\nR: armar grabación\\nI: monitor de entrada\\nDoble clic en una región: editor');}
+ if(tools[3]){tools[3].title='Abrir o cerrar Mixer';tools[3].onclick=()=>window.toggleMixerPanel?.();}
+ window.openMixer=window.openMixer||(()=>window.toggleMixerPanel?.());
+ window.openSettings=window.openSettings||(()=>send('showSettings'));
  const strips=[...document.querySelectorAll('.channel-area .strip')];
  const bindSlot=(strip,index,title,fn)=>{
   const el=strip?.querySelectorAll('.slot')[index];if(!el)return;
