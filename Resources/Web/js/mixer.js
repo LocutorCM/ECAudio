@@ -39,7 +39,7 @@ function renderMixer(){
       <button class="slot orange" type="button" onclick="toggleSend('${t.id}',this)" title="Activar o desactivar envío al Aux">${t.send}</button>
       <div class="slot">Sal estéreo</div>
       <button class="slot dark" type="button" onclick="cycleTrackGroup('${t.id}',this)">Grupo</button>
-      <div class="slot green">Read</div>
+      <button class="slot green" type="button" onclick="toggleAutomationRead('${t.id}',this)">Read</button>
       <div class="logic-knob"><div class="logic-knob-ring" id="pan-${t.id}"><div class="logic-knob-line"></div><div class="logic-knob-center" style="background:${t.color}"></div></div></div>
       <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
       <div class="logic-knob-val" id="panVal-${t.id}">C</div>
@@ -130,6 +130,11 @@ function toStart(){stop();}
 function back(){pos=Math.max(0,pos-80);}
 function importTrackAudio(trackID){sendAudio('importAudio',{trackID:String(trackID)});}
 function toggleLoop(){try{window.parent.toggleLoop?.();}catch(_){}}
+function toggleAutomationRead(trackID,button){
+  let active=!button.classList.contains('effect-on');
+  try{active=window.parent.ecToggleAutomation(String(trackID));}catch(_){}
+  button.classList.toggle('effect-on',active);
+}
 function cycleTrackGroup(trackID,button){
   const groups=['Grupo 1','Grupo 2','Stereo Out'];
   const current=button.dataset.group||'Stereo Out';
