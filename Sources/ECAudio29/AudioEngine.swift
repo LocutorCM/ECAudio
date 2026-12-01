@@ -305,7 +305,7 @@ final class ECAudioEngine {
                 }
                 let duration = audioTracks.compactMap { track -> Double? in
                     guard let file = track.file else { return nil }
-                    return Double(file.length) / file.processingFormat.sampleRate
+                    return max(0,track.timelineStartSeconds) + Double(file.length) / file.processingFormat.sampleRate
                 }.max() ?? 0
                 guard duration > 0 else {
                     throw NSError(domain: "ECAudio", code: 34, userInfo: [NSLocalizedDescriptionKey: "Los archivos no contienen audio válido."])
@@ -314,7 +314,8 @@ final class ECAudioEngine {
                 for track in audioTracks {
                     guard let file = track.file else { continue }
                     track.player.stop()
-                    track.player.scheduleFile(file, at: nil)
+                    let startFrame=AVAudioFramePosition(max(0,track.timelineStartSeconds)*format.sampleRate)
+                    track.player.scheduleFile(file, at: AVAudioTime(sampleTime:startFrame,atRate:format.sampleRate))
                     track.player.play()
                 }
                 try self.engine.start()
