@@ -154,6 +154,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   color:document.getElementById('colorPick')?.value||'#00e5ff',
                   name:(document.getElementById('nombre')?.value||typeName+' 1').trim()
                 };
+                if(typeName==='Auxiliar'||typeName==='Master'){
+                  project.focusBus=typeName==='Auxiliar'?'aux':'master';
+                  window.__ecAudioProject=project;
+                  try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
+                  window.__ecAudioSend('saveProject',{project});
+                  window.__ecAudioSend('showInterface',{project});
+                  return;
+                }
                 const existing=Array.isArray(project.tracks)?project.tracks.slice():[];
                 setup.id=String(existing.length+1);
                 existing.push(setup);
@@ -177,6 +185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const setup=project.trackSetup||{};
               const projectTracks=Array.isArray(project.tracks)?project.tracks:[];
               const firstSetup=projectTracks[0]||setup;
+              const focusBus=project.focusBus||null;
+              if(focusBus){delete project.focusBus;window.__ecAudioProject=project;ecSend('saveProject',{project});}
               let ecTempo=Math.max(40,Math.min(300,Number(project.tempo)||120));
               window.ecSetArmedTrack=id=>{ecArmedTrack=String(id||'1');};
               window.ecSelectedTrack=window.ecSelectedTrack||'1';
