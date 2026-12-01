@@ -113,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.evaluateJavaScript("\(function)(\(json));", completionHandler: nil)
     }
 
-    private func chooseAudioFile() {
+    private func chooseAudioFile(trackID: String) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.audio]
         panel.allowsMultipleSelection = false
@@ -121,8 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         panel.begin { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
             do {
-                try self.audioEngine.importAudio(url: url, trackID: "1")
-                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent])
+                try self.audioEngine.importAudio(url: url, trackID: trackID)
+                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID])
             } catch {
                 self.sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
             }
@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "toggleMixer":
                 if currentScreen == "interface" { showScreen("mixer") }
                 else if currentScreen == "mixer" { showScreen("interface") }
-            case "importAudio": chooseAudioFile()
+            case "importAudio": chooseAudioFile(trackID: payload["trackID"] as? String ?? "1")
             case "play": try audioEngine.play()
             case "stop": audioEngine.stopPlayback()
             case "startRecording": try audioEngine.startRecording(trackID: payload["trackID"] as? String ?? "1")
@@ -152,6 +152,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "trackPan": audioEngine.setPan(Float(payload["value"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
             case "trackMute": audioEngine.setMuted(payload["muted"] as? Bool ?? false, trackID: payload["trackID"] as? String ?? "1")
             case "masterVolume": audioEngine.setMasterVolume(Float(payload["value"] as? Double ?? 0.85))
+            case "trackEQ": audioEngine.setEQEnabled(payload["enabled"] as? Bool ?? false, trackID: payload["trackID"] as? String ?? "1")
+            case "trackCompressor": audioEngine.setCompressorEnabled(payload["enabled"] as? Bool ?? false, trackID: payload["trackID"] as? String ?? "1")
+            case "trackEQBand": audioEngine.setEQBand(payload["band"] as? Int ?? 0, frequency: Float(payload["frequency"] as? Double ?? 1000), gain: Float(payload["gain"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
             default: break
             }
         } catch {
