@@ -18,6 +18,7 @@ function readSettings(){
  if($('bufferSlider'))$('bufferSlider').value=currentBufferIdx;
  if($('bufferSelect'))$('bufferSelect').value=currentBufferIdx;
  document.querySelectorAll('.switch[id]').forEach(el=>{const key=el.id;const fallback=el.classList.contains('on');el.classList.toggle('on',!!savedValue(key,fallback));});
+ const controller=selectFor('Controlador');if(controller){Array.from(controller.options).forEach(o=>{if(o.text==='ASIO'||o.text==='WASAPI')o.disabled=true;});controller.value='Core Audio';}
  const metro=rangeFor('Volumen metrónomo');
  if(metro){metro.value=String(savedValue('metroVolume',Number(metro.value)||70));const label=$('metroVal');if(label)label.textContent=metro.value+'%';}
  const labels=[
@@ -43,6 +44,7 @@ function collectSettings(){
  document.querySelectorAll('.switch[id]').forEach(el=>v[el.id]=el.classList.contains('on'));
  v.monitor=$('swMonitor')?.classList.contains('on')??false;
  v.metroVolume=Number(rangeFor('Volumen metrónomo')?.value||70);
+ v.controller='Core Audio';
  const fields=[
   ['Compensación de latencia','latencyCompensation'],
   ['Compensación de latencia de grabación','recordLatency'],
@@ -84,7 +86,7 @@ function setSide(el){
 }
 function changeBuffer(idx){
  currentBufferIdx=Math.max(0,Math.min(7,parseInt(idx,10)||0));
- const buf=buffers[currentBufferIdx];
+ const buf=buffers[effectiveBufferIndex()];
  if($('bufferVal'))$('bufferVal').textContent=buf;
  if($('bufferSelect'))$('bufferSelect').value=String(currentBufferIdx);
  if($('bufferSlider'))$('bufferSlider').value=String(currentBufferIdx);
@@ -94,8 +96,11 @@ function changeBuffer(idx){
 }
 function changeBufferSelect(v){changeBuffer(v)}
 function setBufferPreset(idx){changeBuffer(idx)}
+function effectiveBufferIndex(){return $('swLowLat')?.classList.contains('on')?Math.min(currentBufferIdx,1):currentBufferIdx;}
 function updateLatency(){
- const buf=buffers[currentBufferIdx],sr=Number($('sampleRate')?.value||44100),ms=buf/sr*1000,total=ms*2;
+ const effectiveIndex=effectiveBufferIndex(),buf=buffers[effectiveIndex],sr=Number($('sampleRate')?.value||44100),ms=buf/sr*1000,total=ms*2;
+ if($('bufferVal'))$('bufferVal').textContent=buf;
+ if($('footerBuffer'))$('footerBuffer').textContent=buf+' muestras'+(effectiveIndex!==currentBufferIdx?' • baja latencia':'');
  const set=(id,value)=>{if($(id))$(id).textContent=value};
  set('latIn',ms.toFixed(1)+' ms');set('latOut',ms.toFixed(1)+' ms');set('latTotal',total.toFixed(1)+' ms');
  set('latDetail',ms.toFixed(1)+' ms entrada + '+ms.toFixed(1)+' ms salida');set('sideLatency',total.toFixed(1)+' ms');
@@ -104,7 +109,7 @@ function updateLatency(){
  set('cpuVal',cpu+'%');set('cpuBarLabel',cpu+'%');if($('cpuBar'))$('cpuBar').style.width=cpu+'%';
  if($('cpuBox'))$('cpuBox').className='lat-box '+(cpu<35?'good':cpu<65?'warn':'bad');
  const tips=['32 es ultra baja latencia; úsalo con pocos plugins y una interfaz estable.','64 es adecuado para grabar con baja latencia.','128 ofrece un buen equilibrio entre grabación y estabilidad.','256 es útil para mezclar con más procesamiento.','512 prioriza estabilidad en sesiones medianas.','1024 o más es para mezclas pesadas, no para monitoreo en vivo.'];
- set('bufferTip',tips[currentBufferIdx<=4?currentBufferIdx:5]);
+ set('bufferTip',tips[effectiveIndex<=4?effectiveIndex:5]);
  if($('latTotal'))$('latTotal').style.color=total<10?'#39ff88':total<20?'#ffe600':'#ff2d95';
 }
 function updateInfo(){
