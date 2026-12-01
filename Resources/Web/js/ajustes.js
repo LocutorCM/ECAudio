@@ -145,3 +145,4 @@ function testAudio(){
 document.querySelectorAll('.content select,.content input[type=range]').forEach(el=>el.addEventListener('change',()=>{if(el.id==='bufferSlider'||el.id==='bufferSelect'||el.id==='sampleRate')updateLatency();markChanged();persistSettings()}));
 document.querySelectorAll('.content input[type=range]').forEach(el=>el.addEventListener('input',()=>{if(el.closest('.row')?.querySelector('label')?.textContent.includes('Volumen')){const v=$('metroVal');if(v)v.textContent=el.value+'%';}markChanged();persistSettings()}));
 readSettings();
+window.ecReloadSettings=readSettings;
