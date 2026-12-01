@@ -122,6 +122,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             if (event.key && event.key.toLowerCase() === 'x' && !['INPUT','TEXTAREA','SELECT'].includes((document.activeElement && document.activeElement.tagName) || '')) {
               event.preventDefault(); event.stopImmediatePropagation(); send('toggleMixer');
             }
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+              event.preventDefault(); send('saveProjectFile');
+            }
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'o') {
+              event.preventDefault(); send('openProjectFile');
+            }
             if (event.key === 'Escape' && \(screen == "settings" ? "true" : "false")) { event.preventDefault(); send('showInterface'); }
           }, true);
         """
@@ -595,6 +601,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.evaluateJavaScript("\(function)(\(json));", completionHandler: nil)
     }
 
+    private func saveProjectFile() {
+        var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+        guard !project.isEmpty else {
+            sendToWeb("window.ecAudioError", values: ["message": "No hay un proyecto para guardar."])
+            return
+        }
+        project["modifiedAt"] = ISO8601DateFormatter().string(from: Date())
+        let destination = UserDefaults.standard.string(forKey: "ECAudio29.ProjectFilePath").map(URL.init(fileURLWithPath:))
+        if let destination {
+            writeProject(project, to: destination)
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "\((project["name"] as? String ?? "EC Audio Project").replacingOccurrences(of: "/", with: "-")).json"
+        panel.canCreateDirectories = true
+        panel.begin { [weak self] response in
+            guard let self, response == .OK, let url = panel.url else { return }
+            self.writeProject(project, to: url)
+        }
+    }
+
+    private func writeProject(_ project: [String: Any], to url: URL) {
+        do {
+            let data = try JSONSerialization.data(withJSONObject: project, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: url, options: .atomic)
+            UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+            UserDefaults.standard.set(url.path, forKey: "ECAudio29.ProjectFilePath")
+            sendToWeb("window.ecAudioProjectSaved", values: ["path": url.path, "name": url.lastPathComponent])
+        } catch {
+            sendToWeb("window.ecAudioError", values: ["message": "No se pudo guardar el proyecto: " + error.localizedDescription])
+        }
+    }
+
+    private func openProjectFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.begin { [weak self] response in
+            guard let self, response == .OK, let url = panel.url else { return }
+            do {
+                let data = try Data(contentsOf: url)
+                guard let project = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      project["name"] is String else {
+                    throw NSError(domain: "ECAudio", code: 61, userInfo: [NSLocalizedDescriptionKey: "El archivo no contiene un proyecto EC Audio válido."])
+                }
+                UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+                UserDefaults.standard.set(url.path, forKey: "ECAudio29.ProjectFilePath")
+                self.restoreAudioFiles()
+                self.showScreen("interface")
+            } catch {
+                self.sendToWeb("window.ecAudioError", values: ["message": "No se pudo abrir el proyecto: " + error.localizedDescription])
+            }
+        }
+    }
+
     private func restoreAudioFiles() {
         let settings = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
         do {
@@ -670,6 +733,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             switch action {
             case "saveProject":
                 if let project = payload["project"] as? [String: Any] { UserDefaults.standard.set(project, forKey: "ECAudio29.Project") }
+            case "saveProjectFile": saveProjectFile()
+            case "openProjectFile": openProjectFile()
             case "getAudioDevices":
                 let devices = audioEngine.availableAudioDevices()
                 if let data = try? JSONSerialization.data(withJSONObject: devices), let json = String(data: data, encoding: .utf8) {
