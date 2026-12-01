@@ -1,6 +1,7 @@
 import AppKit
 import WebKit
 import AVFoundation
+import UniformTypeIdentifiers
 
 @main
 struct ECAudio29App {
