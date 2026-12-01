@@ -129,11 +129,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const name=(document.getElementById('nombre')?.value||'Mi proyecto').trim();
                 const templateName=(typeof elegido!=='undefined'?elegido:'Proyecto Vacío');
                 const template=({'Hip Hop Trap':'beats','Pop':'pop','R&B Soul':'rnb','Electrónica':'electronic','Podcast':'podcast','Rock':'rock','Reguetón':'reggaeton','Lo-Fi':'lofi'}[templateName]||'empty');
+                const templateCounts={empty:1,beats:10,pop:6,rnb:6,electronic:12,podcast:3,rock:6,reggaeton:8,lofi:4};
                 const project={
                   name,templateName,template,
                   tempo:Math.max(40,Math.min(300,Number(document.getElementById('bpm')?.value||120))),
                   key:document.getElementById('tono')?.value||'Do mayor',
-                  createdAt:new Date().toISOString()
+                  timeSignature:{beats:4,unit:4},
+                  trackCount:templateCounts[template]||1,
+                  tracks:[],
+                  createdAt:new Date().toISOString(),
+                  modifiedAt:new Date().toISOString()
                 };
                 window.__ecAudioProject=project;
                 try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));localStorage.setItem('ecAudio29.recentProject',JSON.stringify(project));}catch(_){}
@@ -171,12 +176,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   return;
                 }
                 const existing=Array.isArray(project.tracks)?project.tracks.slice():[];
-                setup.id=String(existing.length+1);
-                existing.push(setup);
+                const templateCounts={empty:1,beats:10,pop:6,rnb:6,electronic:12,podcast:3,rock:6,reggaeton:8,lofi:4};
+                const targetCount=Math.max(1,Math.min(64,Number(project.trackCount)||templateCounts[project.template]||1));
+                if(existing.length===0){
+                  for(let index=1;index<=targetCount;index++){
+                    const isFirst=index===1;
+                    const config=isFirst?{...setup}:{typeName:'Audio',type:'audio',format:'Mono',icon:'🎵',input:'Input 1',output:'Stereo Out',monitor:false,record:false,color:['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'][(index-1)%6],name:'Audio '+index};
+                    config.id=String(index);
+                    existing.push(config);
+                  }
+                } else {
+                  setup.id=String(existing.length+1);
+                  existing.push(setup);
+                }
                 project.tracks=existing;
                 project.trackCount=existing.length;
-                if(!project.trackSetup)project.trackSetup={...setup,count:project.trackCount};
-                else project.trackSetup.count=project.trackCount;
+                project.trackSetup={...setup,count:project.trackCount};
+                project.modifiedAt=new Date().toISOString();
                 window.__ecAudioProject=project;
                 try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));localStorage.setItem('ecAudio29.recentProject',JSON.stringify(project));}catch(_){}
                 window.__ecAudioSend('createTracks',{count:project.trackCount,tracks:project.tracks,trackSetup:project.trackSetup});
