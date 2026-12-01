@@ -211,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const controls=firstTrack.querySelectorAll('.th-left .ms');
                 controls[0]?.classList.toggle('m-on',!!firstState.muted||(!!savedSolo&&savedSolo!=='1'));
                 controls[1]?.classList.toggle('s-on',savedSolo==='1');
-                controls[3]?.classList.toggle('i-on',!!firstState.monitor);
+                controls[3]?.classList.toggle('i-on',!!(firstState.monitor||firstSetup.monitor)&&window.__ecAudioSettings?.monitor!==false);
                 const knobs=firstTrack.querySelectorAll('.th-knobs .logic-knob-ring');
                 const gainValue=Math.max(-100,Math.min(100,20*Math.log10(Math.max(.001,Number(firstState.volume??1)))/6*100));
                 const panValue=Math.max(-100,Math.min(100,Number(firstState.pan??0)*100));
@@ -248,6 +248,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               projectTracks.forEach((config,index)=>{
                 const id=String(config.id||index+1),row=document.querySelector('.track-head[data-track-id="'+id+'"]');
                 if(config.record){ecArmedTrack=id;row?.querySelector('.th-left .ms:nth-child(3)')?.classList.add('r-on');}
+                const monitor=project.mixerState?.tracks?.[id]?.monitor??config.monitor??setup.monitor;
+                row?.querySelectorAll('.th-left .ms')[3]?.classList.toggle('i-on',!!monitor&&window.__ecAudioSettings?.monitor!==false);
               });
               const trackMonitor=projectTracks.some(config=>config.monitor)||!!setup.monitor||Object.values(project.mixerState?.tracks||{}).some(state=>state.monitor);
               ecSend('inputMonitor',{enabled:!!window.__ecAudioSettings?.monitor&&trackMonitor});
