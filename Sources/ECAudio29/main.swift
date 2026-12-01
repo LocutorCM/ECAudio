@@ -373,6 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 };
                 fill('outputDevice', devices.output || [], window.__ecAudioSettings.outputDevice || '');
                 fill('inputDevice', devices.input || [], window.__ecAudioSettings.inputDevice || '');
+                window.updateInfo?.();
               };
               window.__ecAudioSend('getAudioDevices');
             """
