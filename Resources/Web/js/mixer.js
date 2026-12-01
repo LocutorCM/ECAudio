@@ -14,11 +14,15 @@ try {
   const project = (window.__ecAudioProject || JSON.parse(localStorage.getItem('ecAudio29.project') || '{}'));
   const setup = project.trackSetup || {};
   const templateCounts = {empty:1,audio:8,beats:10,electronic:12,rock:6,podcast:3};
-  const count = Math.max(1, Math.min(64, setup.count || templateCounts[project.template] || 1));
+  const count = Math.max(1, Math.min(64, project.trackCount || setup.count || templateCounts[project.template] || 1));
   const icons = ['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷'];
   const colors = ['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'];
+  const configs=Array.isArray(project.tracks)?project.tracks:[];
   tracks.length = 0;
-  for (let i=1;i<=count;i++) tracks.push({id:String(i),name:(setup.typeName==='Audio'?'Audio':(setup.typeName||'Audio'))+' '+i,icon:setup.icon||icons[(i-1)%icons.length],color:colors[(i-1)%colors.length],input:setup.input||('Input '+i),fx:'Ecualizador',send:'Send 1'});
+  for (let i=1;i<=count;i++) {
+    const cfg=configs[i-1]||setup;
+    tracks.push({id:String(i),name:cfg.name||(cfg.typeName||setup.typeName||'Audio')+' '+i,icon:cfg.icon||setup.icon||icons[(i-1)%icons.length],color:cfg.color||setup.color||colors[(i-1)%colors.length],input:cfg.input||setup.input||('Input '+i),fx:'Ecualizador',send:'Send 1'});
+  }
 } catch(e) { console.warn('Se usarán las pistas predeterminadas del Mixer',e); }
 
 let audioCtx=null, master=null, panNodes={};
@@ -175,6 +179,8 @@ function persistMixerTracks(){
     project.trackSetup=project.trackSetup||{type:'audio',typeName:'Audio',count:1,format:'Mono'};
     project.trackSetup.count=tracks.length;
     project.trackCount=tracks.length;
+    const previous=Array.isArray(project.tracks)?project.tracks:[];
+    project.tracks=tracks.map(t=>({...previous.find(p=>String(p.id)===String(t.id)),id:String(t.id),name:t.name,typeName:previous.find(p=>String(p.id)===String(t.id))?.typeName||'Audio',icon:t.icon,color:t.color,input:t.input}));
     window.__ecAudioProject=project;
     try { localStorage.setItem('ecAudio29.project',JSON.stringify(project)); } catch(_) {}
     if(window.__ecAudioSend) window.__ecAudioSend('saveProject',{project});
