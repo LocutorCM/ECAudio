@@ -332,7 +332,6 @@ window.ecAudioRecordingLevel=function(level){
    row.append(button(plugin.bypassed?'OFF':'ON',()=>ecSendPlugin('setPluginBypass',{trackID:ecPluginTrack,index,bypassed:!plugin.bypassed}),'Bypass'));
    row.append(button('↑',()=>ecSendPlugin('movePlugin',{trackID:ecPluginTrack,from:index,to:Math.max(0,index-1)}),'Mover arriba'));
    row.append(button('↓',()=>ecSendPlugin('movePlugin',{trackID:ecPluginTrack,from:index,to:Math.min(chain.length-1,index+1)}),'Mover abajo'));
-   row.append(button('UI',()=>ecSendPlugin('openPluginEditor',{trackID:ecPluginTrack,index}),'Abrir interfaz original del plugin'));
    row.append(button('⚙',()=>ecSendPlugin('getPluginParameters',{trackID:ecPluginTrack,index}),'Parámetros'));
    row.append(button('×',()=>ecSendPlugin('removePlugin',{trackID:ecPluginTrack,index}),'Eliminar'));
    root.append(row);
