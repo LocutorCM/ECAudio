@@ -24,7 +24,7 @@ final class ECAudioEngine {
     private var isRecording = false
     private var masterVolume: Float = 0.85
     private var masterMuted = false
-    var onRecordingFinished: ((String, String) -> Void)?
+    var onRecordingFinished: ((String, String, String) -> Void)?
 
     init() {
         engine.mainMixerNode.outputVolume = 0.85
@@ -143,7 +143,7 @@ final class ECAudioEngine {
         if let url = recordingURL, let id = recordingTrackID {
             do { try importAudio(url: url, trackID: id) }
             catch { NSLog("Could not load recorded audio: %@", error.localizedDescription) }
-            onRecordingFinished?(url.path, url.lastPathComponent)
+            onRecordingFinished?(url.path, url.lastPathComponent, id)
         }
         recordingURL = nil
         recordingTrackID = nil
