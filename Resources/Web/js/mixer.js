@@ -123,9 +123,9 @@ function applySolo(){
     sendAudio('trackMute',{trackID:t.id,muted});
     const button=document.getElementById('m-'+t.id);if(button)button.classList.toggle('m-on',muted);
   });
-  const auxMuted=soloTrackID!==null&&soloTrackID!=='aux';
+  const auxMuted=soloTrackID!==null&&soloTrackID!=='aux'?true:!!muteState.aux;
   sendAudio('trackMute',{trackID:'aux',muted:auxMuted});
-  document.getElementById('m-aux')?.classList.toggle('m-on',auxMuted||!!muteState.aux);
+  document.getElementById('m-aux')?.classList.toggle('m-on',auxMuted);
 }
 function toggleR(id){ document.getElementById(id).classList.toggle('r-on'); }
 let playing=false, rec=false, timer=null, pos=0, armedTrackID='1';
@@ -168,7 +168,7 @@ function toggleInputMonitor(trackID,button){
 function toggleTrackEQ(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackEQ',{trackID:String(trackID),enabled});}
 function toggleTrackCompressor(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackCompressor',{trackID:String(trackID),enabled});}
 function toggleRec(){try{if(window.parent.ecToggleRecording){window.parent.ecToggleRecording();return;}}catch(_){}rec=!rec;document.getElementById('btnRec')?.classList.toggle('active-rec',rec);sendAudio(rec?'startRecording':'stopRecording',{trackID:armedTrackID});}
-function toggleR(id){const el=document.getElementById(id);if(!el)return;document.querySelectorAll('[id^="r-"]').forEach(b=>b.classList.remove('r-on'));el.classList.add('r-on');armedTrackID=id.slice(2);document.getElementById('status').textContent='Grabación armada: Audio '+armedTrackID;}
+function toggleR(id){const el=document.getElementById(id);if(!el)return;document.querySelectorAll('[id^="r-"]').forEach(b=>b.classList.remove('r-on'));el.classList.add('r-on');armedTrackID=id.slice(2);try{window.parent.ecSetArmedTrack?.(armedTrackID);}catch(_){}document.getElementById('status').textContent='Grabación armada: Audio '+armedTrackID;}
 function persistMixerTracks(){
   try {
     const project=(window.__ecAudioProject || JSON.parse(localStorage.getItem('ecAudio29.project')||'{}'));
