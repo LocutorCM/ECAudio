@@ -14,7 +14,8 @@ function readSettings(){
   if($('swMonitor'))$('swMonitor').classList.toggle('on',values.monitor!==false);
   ['swLatency','swLowLat','swMetro'].forEach(id=>{if($(id)&&settings[id]!==undefined)$(id).classList.toggle('on',!!settings[id])});
   ['swPrecision','swNorm','swPunch'].forEach(id=>{if($(id)&&settings[id]!==undefined)$(id).classList.toggle('on',!!settings[id])});
-  updateInfo();updateLatency();
+  if($('footerDevice'))$('footerDevice').textContent=$('outputDevice')?.value||'Sistema';
+  updateLatency();
 }
 function collectSettings(){
  const v={outputDevice:$('outputDevice')?.value||'',inputDevice:$('inputDevice')?.value||'',sampleRate:$('sampleRate')?.value||'44100',bufferIdx:currentBufferIdx};
