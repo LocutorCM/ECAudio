@@ -294,7 +294,7 @@ window.ecAudioRecordingLevel=function(level){
   const root=document.getElementById('ecVstList');if(!root)return;
   const query=(document.getElementById('ecPluginSearch')?.value||'').trim().toLowerCase();
   const filtered=ecPluginUnits.filter(u=>{
-   const apple=/apple/i.test(u.manufacturerName||'')||u.manufacturer==='appl';
+   const apple=parseInt(u.manufacturer,16)===0x6170706c;
    return (ecPluginFilter==='all'||(ecPluginFilter==='apple'?apple:!apple)) &&
     ((u.name||'').toLowerCase().includes(query)||(u.manufacturerName||'').toLowerCase().includes(query));
   });
