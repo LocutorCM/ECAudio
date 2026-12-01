@@ -376,6 +376,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               };
               window.toggleMS=function(id){
                 const el=document.getElementById(id);if(!el)return;
+                if(id==='m1'||id==='s1'){
+                  const index=id==='m1'?1:2;
+                  const rowButton=document.querySelector('.track-head[data-track-id="1"] .th-left .ms:nth-child('+index+')');
+                  if(rowButton){
+                    rowButton.click();
+                    el.classList.toggle(id==='m1'?'m-on':'s-on',rowButton.classList.contains(id==='m1'?'m-on':'s-on'));
+                    return;
+                  }
+                }
                 const p=mixerProject();
                 if(id==='m2'){
                   const muted=!el.classList.contains('m-on');el.classList.toggle('m-on',muted);
