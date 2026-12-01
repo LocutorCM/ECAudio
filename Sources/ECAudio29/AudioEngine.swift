@@ -672,7 +672,7 @@ final class ECAudioEngine {
         let url = folder.appendingPathComponent("EC-Audio-\(Int(Date().timeIntervalSince1970)).\(fileExtension)")
         let bits = recordingBitDepth.contains("16") ? 16 : (recordingBitDepth.contains("24") ? 24 : 32)
         let isFloat = recordingBitDepth.lowercased().contains("flotante")
-        let targetChannels = recordingChannels.lowercased().contains("mono") ? 1 : Int(format.channelCount)
+        let targetChannels = recordingChannels.lowercased().contains("mono") ? 1 : max(1, min(2, Int(format.channelCount)))
         let fileSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVSampleRateKey: format.sampleRate,
