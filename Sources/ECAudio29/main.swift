@@ -206,6 +206,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';
               };
               window.toStart=window.stop;
+              window.ecToggleTransport=()=>window.togglePlay();
+              window.ecStopTransport=()=>window.stop();
+              window.ecToggleRecording=()=>window.toggleRec();
               window.back=function(){
                 ecPosition=Math.max(0,ecPosition-80);
                 const head=document.getElementById('playhead');if(head)head.style.transform='translate3d('+ecPosition+'px,0,0)';
