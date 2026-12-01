@@ -347,6 +347,7 @@ window.ecAudioRecordingLevel=function(level){
    const title=document.createElement('span');title.textContent=p.name+' · '+Number(p.value).toFixed(2);title.style.display='block';
    const input=document.createElement('input');input.type='range';input.min=p.min;input.max=p.max;input.step=(p.max-p.min)/500||0.01;input.value=p.value;input.style.width='100%';
    input.oninput=()=>{title.textContent=p.name+' · '+Number(input.value).toFixed(2);ecSendPlugin('setPluginParameter',{trackID:ecPluginTrack,index:Number(data.index),address:p.address,value:Number(input.value)});};
+   input.onchange=()=>ecSendPlugin('commitPluginParameters');
    row.append(title,input);root.append(row);
   });
   if(!params.length)root.append('Este plugin no expone parámetros genéricos.');
