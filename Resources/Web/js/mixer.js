@@ -120,7 +120,7 @@ function toggleMS(id){
 }
 function toggleR(id){ document.getElementById(id).classList.toggle('r-on'); }
 let playing=false, rec=false, timer=null, pos=0, armedTrackID='1';
-function sendAudio(action,payload={}){if(window.__ecAudioSend)window.__ecAudioSend(action,payload);}
+function sendAudio(action,payload={}){if(window.__ecAudioSend)window.__ecAudioSend(action,payload);else if(window.parent&&window.parent.__ecAudioSend)window.parent.__ecAudioSend(action,payload);}
 function togglePlay(){playing=!playing;document.getElementById('btnPlay')?.classList.toggle('active-play',playing);if(playing){sendAudio('play');timer=setInterval(()=>{pos+=3;if(pos>900)pos=0;const bar=document.getElementById('lcdBar');if(bar)bar.textContent='00'+(Math.floor(pos/80)+1)+' 1 1';},60);}else{clearInterval(timer);sendAudio('stop');}}
 function stop(){playing=false;clearInterval(timer);sendAudio('stop');document.getElementById('btnPlay')?.classList.remove('active-play');pos=0;const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';}
 function toStart(){stop();}
@@ -148,6 +148,7 @@ function addTrack(){
   tracks.push({id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n,fx:'Ecualizador',send:'Send 1'});
   persistMixerTracks();
   renderMixer();
+  try{window.parent.postMessage({source:'ecMixer',type:'addTrack',track:{id:String(n),name:'Audio '+n,icon:icons[n%icons.length],color:colors[n%colors.length],input:'Input '+n}},'*');}catch(_){}
   document.getElementById('status').textContent='Pista Audio '+n+' añadida • '+tracks.length+' pistas de audio';
 }
 function resetMixer(){ tracks.length=0; [1,2,3,4,5,6,7,8].forEach(i=>{ tracks.push({id:String(i),name:'Audio '+i,icon:['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷'][i-1],color:['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff','#00e5ff','#ff2d95'][i-1],input:'Input '+i,fx:'Ecualizador',send:'Send 1'}); }); persistMixerTracks(); renderMixer(); }
@@ -159,3 +160,11 @@ function setActive(btn){ document.querySelectorAll('.mixer-toolbar button').forE
 document.addEventListener('keydown',e=>{ if(e.code==='Space' && e.target.tagName!=='BUTTON'){ e.preventDefault(); togglePlay(); }});
 renderMixer();
 
+
+window.addEventListener('message',event=>{
+  if(event.source!==window.parent||!event.data||event.data.source!=='ecMain')return;
+  if(event.data.type==='selectTrack'){
+    const id=String(event.data.payload?.trackID||'1');
+    document.querySelectorAll('.channel').forEach(ch=>ch.classList.toggle('selected-channel',ch.dataset.id===id));
+  }
+});
