@@ -406,6 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "trackMute":
                 let trackID = payload["trackID"] as? String ?? "1"
                 if trackID == "master" { audioEngine.setMasterMuted(payload["muted"] as? Bool ?? false) }
+                else if trackID == "aux" { audioEngine.setAuxMuted(payload["muted"] as? Bool ?? false) }
                 else { audioEngine.setMuted(payload["muted"] as? Bool ?? false, trackID: trackID) }
             case "trackPan":
                 let trackID = payload["trackID"] as? String ?? "1"
