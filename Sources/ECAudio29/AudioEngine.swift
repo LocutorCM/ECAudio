@@ -222,9 +222,11 @@ final class ECAudioEngine {
     private func scheduleLoopSegment(for player: AVAudioPlayerNode, file: AVAudioFile, trackID: String, firstFrame: AVAudioFramePosition? = nil) {
         guard loopEnabled else { return }
         let rate = file.processingFormat.sampleRate
-        let loopStart = max(0, AVAudioFramePosition(loopStartSeconds * rate))
-        let start = max(loopStart, min(firstFrame ?? loopStart, AVAudioFramePosition(loopEndSeconds * rate)))
-        let end = min(file.length, AVAudioFramePosition(loopEndSeconds * rate))
+        let regionStart = tracks[trackID]?.timelineStartSeconds ?? 0
+        let loopStart = max(0, AVAudioFramePosition(max(0,loopStartSeconds-regionStart) * rate))
+        let loopEnd = min(file.length, AVAudioFramePosition(max(0,loopEndSeconds-regionStart) * rate))
+        let start = max(loopStart, min(firstFrame ?? loopStart, loopEnd))
+        let end = loopEnd
         guard end > start else { return }
         player.scheduleSegment(file, startingFrame: start, frameCount: AVAudioFrameCount(end - start), at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak player] _ in
             guard let self, let player, self.loopEnabled, self.isPlaying else { return }
