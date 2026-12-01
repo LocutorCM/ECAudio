@@ -320,7 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   if(!ecRecording)return;
                   const range=window.ecGetLoopRange?.();
                   if(prefs.swPunch&&range)return;
-                  ecRecordActive=true;ecRecordStartPosition=ecPosition;ecSend('startRecording',{trackID:ecArmedTrack});
+                  ecRecordActive=true;ecRecordStartPosition=ecPosition;ecSend('startRecording',{trackID:ecArmedTrack,startSeconds:ecPosition*4*60/(80*ecTempo)});
                 };
                 if(delay>0)ecRecordTimer=setTimeout(begin,delay);else begin();
               };
