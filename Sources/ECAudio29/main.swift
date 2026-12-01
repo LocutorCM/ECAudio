@@ -86,12 +86,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func bridgeScript(for screen: String) -> String {
+        let savedProject = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+        let savedSettings = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
+        let projectJSON = (try? JSONSerialization.data(withJSONObject: savedProject, options: [.sortedKeys]).flatMap { String(data: $0, encoding: .utf8) }) ?? "{}"
+        let settingsJSON = (try? JSONSerialization.data(withJSONObject: savedSettings, options: [.sortedKeys]).flatMap { String(data: $0, encoding: .utf8) }) ?? "{}"
         let common = """
         (() => {
           const send = (action, payload = {}) => {
             try { window.webkit.messageHandlers.ecAudio.postMessage({action, payload}); } catch (_) {}
           };
           window.__ecAudioSend = send;
+          window.__ecAudioProject = \(projectJSON);
+          window.__ecAudioSettings = \(settingsJSON);
+          try { localStorage.setItem('ecAudio29.project', JSON.stringify(window.__ecAudioProject)); localStorage.setItem('ecAudio29.settings', JSON.stringify(window.__ecAudioSettings)); } catch (_) {}
           document.addEventListener('keydown', (event) => {
             if (event.key && event.key.toLowerCase() === 'x' && !['INPUT','TEXTAREA','SELECT'].includes((document.activeElement && document.activeElement.tagName) || '')) {
               event.preventDefault(); event.stopImmediatePropagation(); send('toggleMixer');
@@ -304,6 +311,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         case "settings":
             pageSpecific = """
               window.closeSettings = function() { window.__ecAudioSend('showInterface'); };
+              window.ecAudioDevicesLoaded = function(data) {
+                const devices = JSON.parse(data.json || '{}');
+                const fill = (id, list, selected) => {
+                  const select = document.getElementById(id); if (!select) return;
+                  select.innerHTML = '';
+                  list.forEach(device => {
+                    const option = document.createElement('option');
+                    option.value = device.uid; option.textContent = device.name;
+                    select.appendChild(option);
+                  });
+                  if (selected && Array.from(select.options).some(o => o.value === selected)) select.value = selected;
+                };
+                fill('outputDevice', devices.output || [], window.__ecAudioSettings.outputDevice || '');
+                fill('inputDevice', devices.input || [], window.__ecAudioSettings.inputDevice || '');
+              };
+              window.__ecAudioSend('getAudioDevices');
             """
         default: pageSpecific = ""
         }
