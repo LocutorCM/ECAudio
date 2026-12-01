@@ -371,8 +371,10 @@ final class ECAudioEngine {
             }
         }
         engine.disconnectNodeOutput(track.mixer)
-        engine.connect(track.mixer, to: destination, format: nil)
-        engine.connect(track.mixer, to: track.sendNode, format: nil)
+        engine.connect(track.mixer, toConnectionPoints: [
+            AVAudioConnectionPoint(node: destination, bus: 0),
+            AVAudioConnectionPoint(node: track.sendNode, bus: 0)
+        ], fromBus: 0, format: nil)
         track.outputGroup = group
         tracks[trackID] = track
     }
@@ -455,8 +457,10 @@ final class ECAudioEngine {
             track.equalizer.bypass = true; track.compressor.bypass = true
             track.mixer.outputVolume = 1; track.mixer.pan = 0; track.sendNode.outputVolume = 0
             engine.disconnectNodeOutput(track.mixer)
-            engine.connect(track.mixer, to: engine.mainMixerNode, format: nil)
-            engine.connect(track.mixer, to: track.sendNode, format: nil)
+            engine.connect(track.mixer, toConnectionPoints: [
+                AVAudioConnectionPoint(node: engine.mainMixerNode, bus: 0),
+                AVAudioConnectionPoint(node: track.sendNode, bus: 0)
+            ], fromBus: 0, format: nil)
             tracks[id] = track
         }
         masterVolume = 0.85; masterMuted = false
@@ -596,8 +600,10 @@ final class ECAudioEngine {
         engine.connect(equalizer, to: compressor, format: nil)
         engine.connect(compressor, to: timePitch, format: nil)
         engine.connect(timePitch, to: mixer, format: nil)
-        engine.connect(mixer, to: engine.mainMixerNode, format: nil)
-        engine.connect(mixer, to: sendNode, format: nil)
+        engine.connect(mixer, toConnectionPoints: [
+            AVAudioConnectionPoint(node: engine.mainMixerNode, bus: 0),
+            AVAudioConnectionPoint(node: sendNode, bus: 0)
+        ], fromBus: 0, format: nil)
         engine.connect(sendNode, to: auxMixer, format: nil)
         let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
