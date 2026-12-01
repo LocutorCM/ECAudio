@@ -50,7 +50,7 @@ final class ECAudioEngine {
     private var loopStartSeconds: Double = 0
     private var loopEndSeconds: Double = 0
     private var isPlaying = false
-    var onRecordingFinished: ((String, String, String) -> Void)?
+    var onRecordingFinished: ((String, String, String, Double) -> Void)?
     var onRecordingLevel: ((Float) -> Void)?
 
     private var appliedSettings: [String: Any] = [:]
@@ -634,12 +634,13 @@ final class ECAudioEngine {
     func stopRecording() {
         guard isRecording else { return }
         engine.inputNode.removeTap(onBus: 0)
+        let duration = recordingFile.map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0
         isRecording = false
         recordingFile = nil
         if let url = recordingURL, let id = recordingTrackID {
             do { try importAudio(url: url, trackID: id) }
             catch { NSLog("Could not load recorded audio: %@", error.localizedDescription) }
-            onRecordingFinished?(url.path, url.lastPathComponent, id)
+            onRecordingFinished?(url.path, url.lastPathComponent, id, duration)
         }
         recordingURL = nil
         recordingTrackID = nil
