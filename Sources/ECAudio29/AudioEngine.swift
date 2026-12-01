@@ -66,9 +66,9 @@ final class ECAudioEngine {
     func availableAudioDevices() -> [String: [[String: String]]] {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &address, 0, nil, &size) == noErr, size > 0 else { return ["input": [], "output": []] }
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr, size > 0 else { return ["input": [], "output": []] }
         var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, 0, nil, &size, &ids) == noErr else { return ["input": [], "output": []] }
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &ids) == noErr else { return ["input": [], "output": []] }
         var inputs: [[String: String]] = [], outputs: [[String: String]] = []
         for id in ids {
             guard let name = deviceString(id, selector: kAudioObjectPropertyName), let uid = deviceString(id, selector: kAudioDevicePropertyDeviceUID) else { continue }
@@ -92,9 +92,9 @@ final class ECAudioEngine {
     private func deviceID(for uid: String) -> AudioDeviceID? {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &address, 0, nil, &size) == noErr, size > 0 else { return nil }
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr, size > 0 else { return nil }
         var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, 0, nil, &size, &ids) == noErr else { return nil }
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &ids) == noErr else { return nil }
         return ids.first { deviceString($0, selector: kAudioDevicePropertyDeviceUID) == uid }
     }
 
@@ -496,7 +496,7 @@ final class ECAudioEngine {
             }
         }
         engine.disconnectNodeOutput(track.mixer)
-        engine.connect(track.mixer, toConnectionPoints: [
+        engine.connect(track.mixer, to: [
             AVAudioConnectionPoint(node: destination, bus: 0),
             AVAudioConnectionPoint(node: track.sendNode, bus: 0)
         ], fromBus: 0, format: nil)
@@ -662,7 +662,7 @@ final class ECAudioEngine {
             track.equalizer.bypass = true; track.compressor.bypass = true
             track.mixer.outputVolume = 1; track.mixer.pan = 0; track.sendNode.outputVolume = 0
             engine.disconnectNodeOutput(track.mixer)
-            engine.connect(track.mixer, toConnectionPoints: [
+            engine.connect(track.mixer, to: [
                 AVAudioConnectionPoint(node: engine.mainMixerNode, bus: 0),
                 AVAudioConnectionPoint(node: track.sendNode, bus: 0)
             ], fromBus: 0, format: nil)
@@ -842,7 +842,7 @@ final class ECAudioEngine {
         engine.connect(equalizer, to: compressor, format: nil)
         engine.connect(compressor, to: timePitch, format: nil)
         engine.connect(timePitch, to: mixer, format: nil)
-        engine.connect(mixer, toConnectionPoints: [
+        engine.connect(mixer, to: [
             AVAudioConnectionPoint(node: engine.mainMixerNode, bus: 0),
             AVAudioConnectionPoint(node: sendNode, bus: 0)
         ], fromBus: 0, format: nil)
