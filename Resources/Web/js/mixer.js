@@ -168,7 +168,8 @@ function toggleSend(trackID,button){
 function toggleInputMonitor(trackID,button){
   const enabled=!button.classList.contains('i-on');
   button.classList.toggle('i-on',enabled);
-  sendAudio('inputMonitor',{enabled});
+  const anyEnabled=Array.from(document.querySelectorAll('.channel[data-type="audio"] .i-on')).length>0;
+  sendAudio('inputMonitor',{enabled:anyEnabled});
 }
 function toggleTrackEQ(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackEQ',{trackID:String(trackID),enabled});}
 function toggleTrackCompressor(trackID,button){const enabled=!button.classList.contains('effect-on');button.classList.toggle('effect-on',enabled);sendAudio('trackCompressor',{trackID:String(trackID),enabled});}
