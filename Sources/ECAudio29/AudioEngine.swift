@@ -83,6 +83,7 @@ final class ECAudioEngine {
     var onRecordingFinished: ((String, String, String, Double, Double, String) -> Void)?
     var onRecordingLevel: ((Float) -> Void)?
     var onOutputLevel: ((Float, Float) -> Void)?
+    var onTrackLevel: ((String, Float) -> Void)?
 
     private var appliedSettings: [String: Any] = [:]
 
@@ -201,16 +202,7 @@ final class ECAudioEngine {
         masterEQ.bypass = true
         masterLimiter.bypass = true
         engine.connect(auxMixer, to: auxReverb, format: nil)
-        auxMixer.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
-            guard let self, let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
-            let count = Int(buffer.frameLength), channelCount = Int(buffer.format.channelCount)
-            guard channelCount > 0 else { return }
-            var sum: Float = 0
-            for channel in 0..<channelCount {
-                for frame in 0..<count { sum += channels[channel][frame] * channels[channel][frame] }
-            }
-            self.onTrackLevel?("aux", min(1, sqrt(sum / Float(count * channelCount)) * 4))
-        }
+        installMeterTap(on: auxMixer, identifier: "aux", bufferSize: 4096)
         engine.connect(auxReverb, to: engine.mainMixerNode, format: nil)
         engine.connect(inputMonitorMixer, to: engine.mainMixerNode, format: nil)
         engine.disconnectNodeOutput(engine.mainMixerNode)
@@ -946,6 +938,31 @@ final class ECAudioEngine {
         recordingTrackID = nil
     }
 
+    private static func meterLevel(from buffer: AVAudioPCMBuffer) -> Float {
+        guard let channels = buffer.floatChannelData else { return 0 }
+        let frameCount = Int(buffer.frameLength)
+        let channelCount = Int(buffer.format.channelCount)
+        guard frameCount > 0, channelCount > 0 else { return 0 }
+        var sumSquares: Float = 0
+        for channel in 0..<channelCount {
+            let samples = channels[channel]
+            for frame in 0..<frameCount {
+                let sample = samples[frame]
+                sumSquares += sample * sample
+            }
+        }
+        let meanSquare = sumSquares / Float(frameCount * channelCount)
+        return min(1, sqrt(meanSquare) * 4)
+    }
+
+    private func installMeterTap(on mixer: AVAudioMixerNode, identifier: String, bufferSize: AVAudioFrameCount) {
+        mixer.installTap(onBus: 0, bufferSize: bufferSize, format: nil) { [weak self] (buffer: AVAudioPCMBuffer, _: AVAudioTime) in
+            guard let self else { return }
+            let level = Self.meterLevel(from: buffer)
+            self.onTrackLevel?(identifier, level)
+        }
+    }
+
     private func makeTrackIfNeeded(_ id: String) -> Track {
         if let existing = tracks[id] { return existing }
         let sourceMixer = AVAudioMixerNode()
@@ -980,17 +997,7 @@ final class ECAudioEngine {
             AVAudioConnectionPoint(node: engine.mainMixerNode, bus: 0),
             AVAudioConnectionPoint(node: sendNode, bus: 0)
         ], fromBus: 0, format: nil)
-        mixer.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
-            guard let self, let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
-            let count = Int(buffer.frameLength), channelCount = Int(buffer.format.channelCount)
-            guard channelCount > 0 else { return }
-            var sum: Float = 0
-            for channel in 0..<channelCount {
-                for frame in 0..<count { sum += channels[channel][frame] * channels[channel][frame] }
-            }
-            let level = min(1, sqrt(sum / Float(count * channelCount)) * 4)
-            self.onTrackLevel?(id, level)
-        }
+        installMeterTap(on: mixer, identifier: id, bufferSize: 4096)
         engine.connect(sendNode, to: auxMixer, format: nil)
         let created = Track(sourceMixer: sourceMixer, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", inputChannel: 0, clips: [], volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
