@@ -393,7 +393,8 @@ window.ecAudioRecordingLevel=function(level){
   if(!path||!targetRow){overlayHide();return;}
   const selectedLeft=parseFloat(selectedRegion?.style.left||'0');
   const selectedWidth=parseFloat(selectedRegion?.style.width||'0');
-  const left=selectedRegion?selectedLeft+selectedWidth+12:Math.max(0,(window.ecGetTransportPosition?.()||0)*bpm/3);
+  const clipboardEnd=(Number(clipboard.dataset.startSeconds)||0)*bpm/3+(Number(clipboard.dataset.durationSeconds)||0)*bpm/3;
+  const left=selectedRegion?selectedLeft+selectedWidth+12:Math.max(0,clipboardEnd+12);
   const startSeconds=left*3/Math.max(40,bpm);
   send('addAudioRegion',{
    trackID:targetID,path,
