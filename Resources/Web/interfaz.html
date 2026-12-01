@@ -436,6 +436,8 @@ window.ecAudioRecordingLevel=function(level){
   window.__ecAudioProject=project;
   try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
   send('saveProject',{project});
+  document.querySelector('.strip .slot.green')?.classList.toggle('effect-on',automationTracks.has('1'));
+  document.getElementById('mixerFrame')?.contentWindow.postMessage({source:'ecMain',type:'syncProject',payload:{project}},'*');
  }
  window.ecToggleAutomation=function(trackID){
   const id=String(trackID||'1');
