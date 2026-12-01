@@ -27,9 +27,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.setValue(false, forKey: "drawsBackground")
-        audioEngine.onRecordingFinished = { [weak self] path, name in
+        audioEngine.onRecordingFinished = { [weak self] path, name, trackID in
+            guard let self else { return }
+            var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+            var files = project["audioFiles"] as? [String: String] ?? [:]
+            files[trackID] = path
+            project["audioFiles"] = files
+            UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
             DispatchQueue.main.async {
-                self?.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name])
+                self.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name, "trackID": trackID])
             }
         }
 
@@ -53,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        restoreAudioFiles()
         showScreen("logo")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             guard let self, self.currentScreen == "logo" else { return }
@@ -307,6 +314,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.evaluateJavaScript("\(function)(\(json));", completionHandler: nil)
     }
 
+    private func restoreAudioFiles() {
+        let project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+        let files = project["audioFiles"] as? [String: String] ?? [:]
+        for (trackID, path) in files {
+            let url = URL(fileURLWithPath: path)
+            guard FileManager.default.fileExists(atPath: path) else { continue }
+            do { try audioEngine.importAudio(url: url, trackID: trackID) }
+            catch { NSLog("Could not restore audio %@: %@", path, error.localizedDescription) }
+        }
+    }
+
     private func chooseAudioFile(trackID: String) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.audio]
@@ -316,6 +334,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             guard response == .OK, let url = panel.url, let self else { return }
             do {
                 try self.audioEngine.importAudio(url: url, trackID: trackID)
+                var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+                var files = project["audioFiles"] as? [String: String] ?? [:]
+                files[trackID] = url.path
+                project["audioFiles"] = files
+                UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
                 self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID])
             } catch {
                 self.sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
