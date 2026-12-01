@@ -970,6 +970,17 @@ final class ECAudioEngine {
             AVAudioConnectionPoint(node: engine.mainMixerNode, bus: 0),
             AVAudioConnectionPoint(node: sendNode, bus: 0)
         ], fromBus: 0, format: nil)
+        mixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+            guard let self, let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
+            let count = Int(buffer.frameLength), channelCount = Int(buffer.format.channelCount)
+            guard channelCount > 0 else { return }
+            var sum: Float = 0
+            for channel in 0..<channelCount {
+                for frame in 0..<count { sum += channels[channel][frame] * channels[channel][frame] }
+            }
+            let level = min(1, sqrt(sum / Float(count * channelCount)) * 4)
+            self.onTrackLevel?(id, level)
+        }
         engine.connect(sendNode, to: auxMixer, format: nil)
         let created = Track(sourceMixer: sourceMixer, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", inputChannel: 0, clips: [], volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
