@@ -148,11 +148,11 @@ function toggleMS(id){
 }
 function applySolo(){
   tracks.forEach(t=>{
-    const muted=soloTrackID!==null?(soloTrackID==='aux'||t.id!==soloTrackID):!!muteState[t.id];
+    const muted=!!muteState[t.id]||(soloTrackID!==null&&(soloTrackID==='aux'||t.id!==soloTrackID));
     sendAudio('trackMute',{trackID:t.id,muted});
     const button=document.getElementById('m-'+t.id);if(button)button.classList.toggle('m-on',muted);
   });
-  const auxMuted=soloTrackID!==null&&soloTrackID!=='aux'?true:!!muteState.aux;
+  const auxMuted=!!muteState.aux||(soloTrackID!==null&&soloTrackID!=='aux');
   sendAudio('trackMute',{trackID:'aux',muted:auxMuted});
   document.getElementById('m-aux')?.classList.toggle('m-on',auxMuted);
 }
