@@ -23,6 +23,7 @@ function readSettings(){
  const metro=rangeFor('Volumen metrónomo');
  if(metro){metro.value=String(savedValue('metroVolume',Number(metro.value)||70));const label=$('metroVal');if(label)label.textContent=metro.value+'%';}
  const labels=[
+  ['Modo de monitoreo','monitorMode'],
   ['Compensación de latencia','latencyCompensation'],
   ['Compensación de latencia de grabación','recordLatency'],
   ['Profundidad de bits','bitDepth'],
