@@ -36,6 +36,10 @@ final class ECAudioEngine {
     private var recordingURL: URL?
     private var recordingTrackID: String?
     private var isRecording = false
+    private var recordingContainer = "WAV"
+    private var recordingBitDepth = "32 bits flotante"
+    private var recordingChannels = "Estéreo"
+    private var configuredSampleRate: Double = 44100
     private var masterVolume: Float = 0.85
     private var masterMuted = false
     private var auxVolume: Float = 1
@@ -87,6 +91,10 @@ final class ECAudioEngine {
 
     func applySettings(_ settings: [String: Any]) throws {
         appliedSettings.merge(settings) { _, new in new }
+        recordingContainer = settings["recordFormat"] as? String ?? recordingContainer
+        recordingBitDepth = settings["bitDepth"] as? String ?? recordingBitDepth
+        recordingChannels = settings["recordChannels"] as? String ?? recordingChannels
+        configuredSampleRate = settings["sampleRate"] as? Double ?? configuredSampleRate
         let wasRunning = engine.isRunning
         if wasRunning { engine.stop() }
         func assignDevice(_ uid: String?, to node: AVAudioIONode) throws {
@@ -399,14 +407,48 @@ final class ECAudioEngine {
             ?? FileManager.default.temporaryDirectory
         let folder = directory.appendingPathComponent("EC Audio 29 Recordings", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appendingPathComponent("EC-Audio-\(Int(Date().timeIntervalSince1970)).caf")
-        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let fileExtension: String
+        switch recordingContainer.lowercased() {
+        case "aiff": fileExtension = "aiff"
+        case "caf": fileExtension = "caf"
+        default: fileExtension = "wav"
+        }
+        let url = folder.appendingPathComponent("EC-Audio-\(Int(Date().timeIntervalSince1970)).\(fileExtension)")
+        let bits = recordingBitDepth.contains("16") ? 16 : (recordingBitDepth.contains("24") ? 24 : 32)
+        let isFloat = recordingBitDepth.lowercased().contains("flotante")
+        let targetChannels = recordingChannels.lowercased().contains("mono") ? 1 : Int(format.channelCount)
+        let fileSettings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: format.sampleRate,
+            AVNumberOfChannelsKey: max(1, targetChannels),
+            AVLinearPCMBitDepthKey: bits,
+            AVLinearPCMIsFloatKey: isFloat,
+            AVLinearPCMIsBigEndianKey: fileExtension == "aiff",
+            AVLinearPCMIsNonInterleaved: false
+        ]
+        let file = try AVAudioFile(forWriting: url, settings: fileSettings)
+        let targetFormat = file.processingFormat
+        let converter = AVAudioConverter(from: format, to: targetFormat)
         recordingFile = file
         recordingURL = url
         recordingTrackID = trackID
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
             guard let self, let output = self.recordingFile else { return }
-            do { try output.write(from: buffer) } catch { NSLog("EC Audio recording write error: %@", error.localizedDescription) }
+            do {
+                if let converter {
+                    let capacity = AVAudioFrameCount(Double(buffer.frameLength) * targetFormat.sampleRate / format.sampleRate) + 32
+                    if let converted = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) {
+                        var conversionError: NSError?
+                        var provided = false
+                        converter.convert(to: converted, error: &conversionError) { _, status in
+                            if provided { status.pointee = .noDataNow; return nil }
+                            provided = true; status.pointee = .haveData; return buffer
+                        }
+                        if converted.frameLength > 0 { try output.write(from: converted) }
+                        if let conversionError { throw conversionError }
+                    }
+                } else { try output.write(from: buffer) }
+            } catch { NSLog("EC Audio recording write error: %@", error.localizedDescription) }
             let samples = buffer.floatChannelData
             if let channel = samples?.pointee, buffer.frameLength > 0 {
                 var sum: Float = 0
