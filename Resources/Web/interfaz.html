@@ -92,6 +92,31 @@ button{cursor:pointer;border:0}
    if(e.source!==frame.contentWindow||!e.data||e.data.source!=='ecMixer')return;
    if(e.data.type==='addTrack') window.ecAddTrackFromMixer&&window.ecAddTrackFromMixer(e.data.track);
    if(e.data.type==='selectTrack') window.ecSelectTrack&&window.ecSelectTrack(e.data.trackID);
+   if(e.data.type==='mixerStateChanged'){
+    const project=window.__ecAudioProject||{};
+    project.mixerState=e.data.state||{tracks:{},aux:{},master:{}};
+    window.__ecAudioProject=project;
+    try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
+    window.__ecAudioSend?.('saveProject',{project});
+    const solo=project.mixerState.solo||null;
+    document.querySelectorAll('.track-head').forEach(row=>{
+     const id=String(row.dataset.trackId||'1'),state=project.mixerState.tracks?.[id]||{},buttons=row.querySelectorAll('.th-left .ms');
+     buttons[0]?.classList.toggle('m-on',!!state.muted||(!!solo&&solo!==id));
+     buttons[1]?.classList.toggle('s-on',solo===id);
+     buttons[3]?.classList.toggle('i-on',!!state.monitor);
+     const knobs=row.querySelectorAll('.th-knobs .logic-knob-ring'),labels=row.querySelectorAll('.logic-pan-val-small');
+     const gain=Math.max(-100,Math.min(100,20*Math.log10(Math.max(.001,Number(state.volume??1)))/6*100));
+     const pan=Math.max(-100,Math.min(100,Number(state.pan??0)*100));
+     if(knobs[0])knobs[0].style.transform='rotate('+(gain*1.35)+'deg)';
+     if(knobs[1])knobs[1].style.transform='rotate('+(pan*1.35)+'deg)';
+     if(labels[0])labels[0].textContent=(gain/100*6).toFixed(1)+' dB';
+     if(labels[1])labels[1].textContent=pan===0?'C':Math.round(Math.abs(pan))+(pan<0?'L':'R');
+    });
+    const master=project.mixerState.master||{};
+    document.getElementById('m2')?.classList.toggle('m-on',!!master.muted);
+    const masterKnob=document.getElementById('pan2');
+    if(masterKnob)masterKnob.style.transform='rotate('+(Math.max(-100,Math.min(100,Number(master.pan??0)*100))*1.35)+'deg)';
+   }
  });
  window.ecMixerCommand=(type,payload={})=>frame.contentWindow.postMessage({source:'ecMain',type,payload},'*');
 })();
