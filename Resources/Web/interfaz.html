@@ -270,6 +270,7 @@ window.ecAudioRecordingLevel=function(level){
   const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
   metroContext=metroContext||new C();if(metroContext.state==='suspended')metroContext.resume();
   const bpmValue=Math.max(40,Math.min(300,Number(tempo)||120));
+  bpm=bpmValue;
   const volume=Math.max(0,Math.min(1,Number(prefs.metroVolume??70)/100))*.2;
   metroBeat=0;metroNext=metroContext.currentTime+.04;
   const schedule=()=>{
@@ -285,7 +286,10 @@ window.ecAudioRecordingLevel=function(level){
   };
   schedule();metroScheduleTimer=setInterval(schedule,25);
  }
- window.ecSetTransportPlaying=function(playing,tempo){if(playing)startMetronome(tempo);else stopMetronome();};
+ window.ecSetTransportPlaying=function(playing,tempo){
+  if(Number.isFinite(Number(tempo))){bpm=Math.max(40,Math.min(300,Number(tempo)));}
+  if(playing)startMetronome(bpm);else stopMetronome();
+ };
  function drawLoop(){document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());if(!loop){send('clearLoop');return;}const secondsPerBar=beats*60/bpm;send('setLoop',{startSeconds:(loop.start/80)*secondsPerBar,endSeconds:(loop.end/80)*secondsPerBar});document.querySelectorAll('.lane').forEach(l=>{const d=document.createElement('div');d.className='ec-loop-range';d.style.left=loop.start+'px';d.style.width=(loop.end-loop.start)+'px';l.appendChild(d);});}
  function toggleMetro(){
   metroOn=!metroOn;const b=document.getElementById('ecMetro');if(b)b.style.background=metroOn?'#00d9a0':'#10141c';
