@@ -102,7 +102,15 @@ function cancelar(){
  document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));
  const first=document.querySelector('.card');if(first)sel(first,'Proyecto Vacío',120);
 }
-function crear(){let n=document.getElementById('nombre').value||'Sin título';let bpm=document.getElementById('bpm').value;alert('Creando: '+n+'\\nPlantilla: '+elegido+'\\nTempo: '+bpm+' BPM');}
+function crear(){
+ const name=(document.getElementById('nombre').value||'Mi proyecto').trim();
+ const template=({'Proyecto Vacío':'empty','Hip Hop Trap':'beats','Pop':'pop','R&B Soul':'rnb','Electrónica':'electronic','Podcast':'podcast','Rock':'rock','Reguetón':'reggaeton','Lo-Fi':'lofi'}[elegido]||'empty');
+ const counts={empty:1,beats:10,pop:6,rnb:6,electronic:12,podcast:3,rock:6,reggaeton:8,lofi:4};
+ const project={name,templateName:elegido,template,tempo:Math.max(40,Math.min(300,Number(document.getElementById('bpm').value)||120)),key:document.getElementById('tono').value||'Do mayor',timeSignature:{beats:4,unit:4},trackCount:counts[template]||1,tracks:[],createdAt:new Date().toISOString(),modifiedAt:new Date().toISOString()};
+ window.__ecAudioProject=project;
+ try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));localStorage.setItem('ecAudio29.recentProject',JSON.stringify(project));}catch(_){}
+ if(window.__ecAudioSend)window.__ecAudioSend('showTrackType',{project});else location.href='tipo-pista.html';
+}
 applyProjectView();
 </script>
 </body>
