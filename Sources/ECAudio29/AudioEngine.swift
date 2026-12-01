@@ -352,6 +352,25 @@ final class ECAudioEngine {
         engine.mainMixerNode.outputVolume = muted ? 0 : masterVolume
     }
 
+    func resetMixer() {
+        for id in Array(tracks.keys) {
+            guard var track = tracks[id] else { continue }
+            track.volume = 1; track.pan = 0; track.isMuted = false
+            track.eqEnabled = false; track.compressorEnabled = false; track.outputGroup = "Stereo Out"
+            track.equalizer.bypass = true; track.compressor.bypass = true
+            track.mixer.outputVolume = 1; track.mixer.pan = 0; track.sendNode.outputVolume = 0
+            engine.disconnectNodeOutput(track.mixer)
+            engine.connect(track.mixer, to: engine.mainMixerNode, format: nil)
+            engine.connect(track.mixer, to: track.sendNode, format: nil)
+            tracks[id] = track
+        }
+        masterVolume = 0.85; masterMuted = false
+        auxVolume = 1; auxMuted = false
+        engine.mainMixerNode.outputVolume = masterVolume; engine.mainMixerNode.pan = 0
+        auxMixer.outputVolume = auxVolume; auxMixer.pan = 0; auxReverb.wetDryMix = 0
+        masterEQ.bypass = true; masterLimiter.bypass = true
+    }
+
     func setInputMonitoring(_ enabled: Bool) throws {
         guard inputMonitoringEnabled != enabled else { return }
         try startEngineIfNeeded()
