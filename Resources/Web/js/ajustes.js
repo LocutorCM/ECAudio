@@ -10,6 +10,32 @@ function rowFor(label){
 function selectFor(label){return rowFor(label)?.querySelector('select')||null;}
 function rangeFor(label){return rowFor(label)?.querySelector('input[type=range]')||null;}
 function savedValue(key,fallback){return settings[key]!==undefined?settings[key]:fallback;}
+function populateAudioDevices(data){
+ let devices={input:[],output:[]};
+ try{devices=typeof data?.json==='string'?JSON.parse(data.json):data||devices;}catch(_){}
+ const fill=(id,list,noneLabel)=>{
+  const select=$(id);if(!select)return;
+  const previous=String(settings[id]??select.value??'');
+  select.replaceChildren();
+  const defaultOption=document.createElement('option');
+  defaultOption.value='';
+  defaultOption.textContent='Dispositivo del sistema';
+  select.appendChild(defaultOption);
+  if(noneLabel){
+   const none=document.createElement('option');none.value='none';none.textContent='Sin entrada';select.appendChild(none);
+  }
+  (list||[]).forEach(device=>{
+   if(!device?.uid)return;
+   const option=document.createElement('option');option.value=device.uid;option.textContent=device.name||device.uid;select.appendChild(option);
+  });
+  if(previous&&Array.from(select.options).some(o=>o.value===previous))select.value=previous;
+  else select.value='';
+ };
+ fill('outputDevice',devices.output,false);
+ fill('inputDevice',devices.input,true);
+ if($('footerDevice'))$('footerDevice').textContent=$('outputDevice')?.selectedOptions?.[0]?.textContent||'Dispositivo del sistema';
+}
+window.ecAudioDevicesLoaded=populateAudioDevices;
 function readSettings(){
  try{settings=JSON.parse(localStorage.getItem('ecAudio29.settings')||'{}')}catch(_){settings={}}
  Object.assign(settings,window.__ecAudioSettings||{});
@@ -156,4 +182,5 @@ function testAudio(){
 document.querySelectorAll('.content select,.content input[type=range]').forEach(el=>el.addEventListener('change',()=>{if(el.id==='bufferSlider'||el.id==='bufferSelect'||el.id==='sampleRate')updateLatency();markChanged();persistSettings()}));
 document.querySelectorAll('.content input[type=range]').forEach(el=>el.addEventListener('input',()=>{if(el.closest('.row')?.querySelector('label')?.textContent.includes('Volumen')){const v=$('metroVal');if(v)v.textContent=el.value+'%';}markChanged();persistSettings()}));
 readSettings();
+send('getAudioDevices');
 window.ecReloadSettings=readSettings;
