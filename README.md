@@ -40,20 +40,25 @@ El workflow de GitHub Actions está preparado para compilar en `macos-15-intel` 
 Se preserva el código HTML/CSS/JavaScript recibido. Algunas acciones de la interfaz son prototipos visuales o demostraciones y todavía no equivalen a un DAW completo con motor de audio multipista, grabación real, plugins o guardado de sesiones.
 
 
-## Flujo integrado y estado funcional
+## Flujo integrado y funciones conectadas
 
-1. La app muestra el logotipo EC Audio y después abre la pantalla de proyectos.
-2. Crear un proyecto guarda su nombre, plantilla y tempo durante la sesión y abre la selección de tipo de pista.
-3. Crear la pista guarda tipo, cantidad, formato, entrada y monitoreo y abre la interfaz principal.
-4. En Pistas, el botón **Mixer** y la tecla **X** abren/cierran el Mixer. En Mixer hay un botón **Cerrar Mixer** y la tecla **X** también vuelve a Pistas.
-5. El botón de engranaje abre Ajustes; Guardar vuelve a Pistas. Escape también vuelve desde Ajustes.
-6. El Mixer refleja la plantilla/configuración inicial y conserva el número de pistas añadido al volver a abrirlo.
+1. La app muestra el logotipo y abre la pantalla de proyectos.
+2. **Crear proyecto** guarda nombre, plantilla, tempo y tonalidad, y abre el selector de pista.
+3. **Crear pista** guarda tipo, entrada, formato, monitoreo y color, y abre la interfaz de pistas.
+4. **Mixer** y la tecla **X** alternan entre Pistas y Mixer.
+5. En Pistas y Mixer, **Importar audio** abre el selector de archivos de macOS y carga el archivo en la pista elegida.
+6. **Play/Stop** controla la reproducción de los archivos importados mediante AVAudioEngine.
+7. **Rec** graba la entrada de audio del Mac/interfaz en formato CAF y carga la toma en la pista armada.
+8. Volumen, panorama, mute, solo, volumen master, panorama master y mute master envían sus valores al motor nativo.
+9. El Mixer puede activar/desactivar el EQ de tres bandas y el procesador Dynamics/compresor por pista.
+10. Las rutas de audio importadas y grabadas se guardan en las preferencias locales y se intentan restaurar al volver a abrir la app.
 
-**Alcance real:** las pantallas, navegación, selectores, controles visuales, medidores y tonos de demostración funcionan como prototipo. Esto todavía no es un motor DAW multipista: no graba entradas físicas, no reproduce clips de audio importados, no ofrece edición de regiones real, ni exportación/mezcla de proyectos. Los ajustes de búfer y dispositivos son de interfaz y aún no configuran CoreAudio.
+## Alcance actual y límites
 
-## Validación realizada
+Esta versión es una primera base DAW funcional, no un reemplazo completo de Logic Pro. La reproducción mezcla las pistas importadas desde el inicio; el cursor visual todavía no hace seek ni edición de regiones. No están implementados todavía el editor de formas de onda/regiones, cortar/mover/duplicar clips, automatización, MIDI/instrumentos virtuales, buses Aux reales, cadena de plugins completa, exportación/bounce ni un sistema de proyectos portable con todos los archivos y ajustes. Los parámetros avanzados de EQ/compresor y los dispositivos/búfer todavía necesitan una interfaz y configuración dedicada.
 
-- Sintaxis de todos los archivos JavaScript: verificada con Node.js.
-- Estructura HTML y rutas locales de CSS/JS: verificadas.
-- Sintaxis Swift: verificada con el parser de Swift.
-- Compilación nativa macOS: no se puede ejecutar en este entorno Linux; debe validarse en el runner macOS Intel de GitHub Actions.
+La creación de pistas adicionales desde la interfaz crea canales visuales y los controles nativos crean su canal de audio al usarlos. Las pistas se pueden importar y grabar por ID desde el Mixer.
+
+## Validación
+
+El workflow Build EC Audio 29 — macOS Intel ejecuta validaciones de JavaScript, HTML y sintaxis Swift, compila la aplicación para Intel y genera un DMG como artefacto. La compilación de GitHub Actions debe terminar correctamente antes de distribuir el instalador; una compilación exitosa no sustituye la prueba manual con una interfaz de audio real.
