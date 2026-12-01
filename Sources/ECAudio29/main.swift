@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             """
         case "interface":
             pageSpecific = """
-              let ecPlaying=false, ecRecording=false, ecTimer=0, ecLastFrame=0, ecPosition=0, ecArmedTrack='1';
+              let ecPlaying=false, ecRecording=false, ecRecordActive=false, ecRecordTimer=0, ecTimer=0, ecLastFrame=0, ecPosition=0, ecArmedTrack='1';
               const ecSend=(action,payload={})=>window.__ecAudioSend(action,payload);
               const project=window.__ecAudioProject||{};
               const setup=project.trackSetup||{};
@@ -199,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               });
               if(projectTracks.some(config=>config.monitor)||setup.monitor)ecSend('inputMonitor',{enabled:true});
               window.togglePlay=function(){
-                if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);ecSend('stop');document.getElementById('btnPlay')?.classList.remove('on-play');return;}
+                if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');if(ecRecordActive){ecSend('stopRecording');ecRecordActive=false;ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');}document.getElementById('btnPlay')?.classList.remove('on-play');return;}
                 ecPlaying=true;document.getElementById('btnPlay')?.classList.add('on-play');
                 window.ecSetTransportPlaying?.(true,ecTempo);
                 ecSend('play',{startSeconds:ecPosition*4*60/(80*ecTempo)});
@@ -212,6 +212,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     const loopRange=window.ecGetLoopRange?.();if(loopRange&&ecPosition>=loopRange.end)ecPosition=loopRange.start;
                     const head=document.getElementById('playhead');if(head)head.style.transform='translate3d('+ecPosition+'px,0,0)';
                     if(window.ecApplyAutomationAt)window.ecApplyAutomationAt(ecPosition);
+                    const prefs=window.__ecAudioSettings||{};
+                    const punchRange=window.ecGetLoopRange?.();
+                    if(ecRecording&&prefs.swPunch&&punchRange){
+                      const inside=ecPosition>=punchRange.start&&ecPosition<punchRange.end;
+                      if(inside&&!ecRecordActive){ecRecordActive=true;ecSend('startRecording',{trackID:ecArmedTrack});}
+                      else if(!inside&&ecRecordActive){ecRecordActive=false;ecSend('stopRecording');}
+                    }
                     const bar=document.getElementById('lcdBar');if(bar)bar.textContent=String(Math.floor(ecPosition/80)+1).padStart(3,'0')+' 1 1';
                   }
                   ecLastFrame=now;ecTimer=requestAnimationFrame(tick);
@@ -219,7 +226,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 ecTimer=requestAnimationFrame(tick);
               };
               window.stop=function(){
-                ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');document.getElementById('btnPlay')?.classList.remove('on-play');
+                ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');
+                clearTimeout(ecRecordTimer);if(ecRecordActive)ecSend('stopRecording');ecRecordActive=false;ecRecording=false;
+                document.getElementById('btnRec')?.classList.remove('on-rec');document.getElementById('btnPlay')?.classList.remove('on-play');
                 ecPosition=0;const head=document.getElementById('playhead');if(head){head.style.transform='translate3d(0,0,0)';head.style.left='0px';}
                 const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';
               };
@@ -234,8 +243,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 ecSend('seek',{seconds,playing:ecPlaying});
               };
               window.toggleRec=function(){
-                ecRecording=!ecRecording;document.getElementById('btnRec')?.classList.toggle('on-rec',ecRecording);
-                ecSend(ecRecording?'startRecording':'stopRecording',{trackID:ecArmedTrack});
+                if(ecRecording){
+                  ecRecording=false;clearTimeout(ecRecordTimer);
+                  if(ecRecordActive)ecSend('stopRecording');
+                  ecRecordActive=false;document.getElementById('btnRec')?.classList.remove('on-rec');return;
+                }
+                ecRecording=true;document.getElementById('btnRec')?.classList.add('on-rec');
+                const prefs=window.__ecAudioSettings||{},countIn=String(prefs.countIn||'Sin cuenta atrás');
+                const bars=countIn.includes('2')?2:(countIn.includes('1')?1:0);
+                const delay=bars*4*60/ecTempo*1000;
+                if(!ecPlaying)window.togglePlay();
+                const begin=()=>{
+                  if(!ecRecording)return;
+                  const range=window.ecGetLoopRange?.();
+                  if(prefs.swPunch&&range)return;
+                  ecRecordActive=true;ecSend('startRecording',{trackID:ecArmedTrack});
+                };
+                if(delay>0)ecRecordTimer=setTimeout(begin,delay);else begin();
               };
               window.toggleMS=function(id){
                 const el=document.getElementById(id);if(!el)return;
@@ -268,12 +292,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const sub=row.querySelector('.th-sub');if(sub)sub.textContent='Audio • '+(data.name||'archivo');
               };
               window.ecAudioRecordingFinished=function(data){
-                ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');
+                ecRecording=false;ecRecordActive=false;clearTimeout(ecRecordTimer);document.getElementById('btnRec')?.classList.remove('on-rec');
                 window.ecAudioFileImported(data);
               };
               window.ecAudioError=function(data){
                 alert('EC Audio 29: '+(data.message||'Error de audio'));
-                ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');
+                ecRecording=false;ecRecordActive=false;clearTimeout(ecRecordTimer);document.getElementById('btnRec')?.classList.remove('on-rec');
               };
               window.ecAudioBounceFinished=function(data){
                 const message=data.message||'Exportación terminada';
