@@ -406,12 +406,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const lane=row?.querySelector('.lane');if(!lane)return;
                 const duration=Math.max(.05,Number(data.duration)||4);
                 const startSeconds=Number.isFinite(Number(data.startSeconds))?Number(data.startSeconds):ecPosition*4*60/(80*ecTempo);
-                lane.querySelectorAll('.region').forEach(existing=>existing.remove());
+                const sourceStartSeconds=Math.max(0,Number(data.sourceStartSeconds)||0);
+                const regionID=String(data.regionID||('clip-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)));
+                if(lane.querySelector('.region[data-region-id="'+regionID+'"]'))return;
                 const region=document.createElement('div');region.className='region';
+                region.dataset.regionId=regionID;
                 region.dataset.sourcePath=data.path||'';
                 region.dataset.durationSeconds=String(duration);
                 region.dataset.startSeconds=String(startSeconds);
-                region.dataset.sourceStartSeconds='0';
+                region.dataset.sourceStartSeconds=String(sourceStartSeconds);
                 region.style.left=Math.max(0,startSeconds*ecTempo/3)+'px';
                 region.style.width=Math.max(24,duration*ecTempo/3)+'px';
                 const caption=document.createElement('small');caption.textContent=data.name||'Audio importado';region.appendChild(caption);lane.appendChild(region);
@@ -420,12 +423,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 current.audioFiles=current.audioFiles||{};if(data.path)current.audioFiles[id]=data.path;
                 current.audioOffsets=current.audioOffsets||{};current.audioOffsets[id]=startSeconds;
                 current.audioMeta=current.audioMeta||{};
-                current.audioMeta[id]={name:data.name||'Audio importado',duration,startSeconds,path:data.path||''};
+                const meta={id:regionID,name:data.name||'Audio importado',duration,startSeconds,sourceStartSeconds,path:data.path||''};
+                current.audioMeta[id]=meta;
+                current.audioRegions=current.audioRegions||{};
+                current.audioRegions[id]=current.audioRegions[id]||[];
+                if(!current.audioRegions[id].some(item=>String(item.id)===regionID))current.audioRegions[id].push(meta);
                 current.modifiedAt=new Date().toISOString();
                 window.__ecAudioProject=current;
                 try{localStorage.setItem('ecAudio29.project',JSON.stringify(current));}catch(_){}
                 ecSend('saveProject',{project:current});
               };
+              window.ecAudioRegionSplit=function(data){
+                const row=document.querySelector('.track-head[data-track-id="'+data.trackID+'"]');
+                const region=row?.querySelector('.lane .region[data-region-id="'+data.regionID+'"]');
+                if(!region)return;
+                const offset=Math.max(0,Number(data.offsetSeconds)||0),offsetPx=offset*ecTempo/3;
+                const originalWidth=parseFloat(region.style.width)||Math.max(24,Number(region.dataset.durationSeconds)*ecTempo/3);
+                const right=region.cloneNode(true);
+                region.dataset.regionId=String(data.leftID);
+                region.dataset.durationSeconds=String(offset);
+                region.style.width=Math.max(12,offsetPx)+'px';
+                right.dataset.regionId=String(data.rightID);
+                right.dataset.startSeconds=String((Number(region.dataset.startSeconds)||0)+offset);
+                right.dataset.sourceStartSeconds=String((Number(region.dataset.sourceStartSeconds)||0)+offset);
+                right.dataset.durationSeconds=String(Math.max(0,Number(region.dataset.durationSeconds)||0));
+                right.style.left=(parseFloat(region.style.left)||0)+offsetPx+'px';
+                right.style.width=Math.max(12,originalWidth-offsetPx)+'px';
+                region.after(right);
+                const project=window.__ecAudioProject||{},regions=project.audioRegions?.[String(data.trackID)]||[];
+                const old=regions.find(item=>String(item.id)===String(data.regionID));
+                if(old){
+                  const left={...old,id:String(data.leftID),duration:offset};
+                  const second={...old,id:String(data.rightID),startSeconds:(Number(old.startSeconds)||0)+offset,sourceStartSeconds:(Number(old.sourceStartSeconds)||0)+offset,duration:Math.max(0,(Number(old.duration)||0)-offset)};
+                  project.audioRegions[String(data.trackID)]=regions.flatMap(item=>String(item.id)===String(data.regionID)?[left,second]:[item]);
+                  project.audioMeta=project.audioMeta||{};project.audioMeta[String(data.trackID)]=left;
+                  window.__ecAudioProject=project;try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
+                  ecSend('saveProject',{project});
+                }
+              };
+              const savedRegions=project.audioRegions||{};
+              Object.entries(savedRegions).forEach(([trackID,items])=>(items||[]).forEach(item=>window.ecAudioFileImported({...item,trackID})));
+              if(!Object.keys(savedRegions).length){
+                Object.entries(project.audioMeta||{}).forEach(([trackID,item])=>window.ecAudioFileImported({...item,trackID}));
+              }
               window.ecAudioRecordingFinished=function(data){
                 const prefs=window.__ecAudioSettings||{};
                 const latency=String(prefs.recordLatency||'Automático');
@@ -720,21 +760,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         panel.begin { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
             do {
-                try self.audioEngine.importAudio(url: url, trackID: trackID, startSeconds: startSeconds)
+                let regionID = try self.audioEngine.importAudio(url: url, trackID: trackID, startSeconds: startSeconds)
                 let importedFile = try AVAudioFile(forReading: url)
                 let duration = Double(importedFile.length) / importedFile.processingFormat.sampleRate
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
-                var files = project["audioFiles"] as? [String: String] ?? [:]
-                files[trackID] = url.path
-                project["audioFiles"] = files
-                var offsets = project["audioOffsets"] as? [String: Double] ?? [:]
-                offsets[trackID] = startSeconds
-                project["audioOffsets"] = offsets
-                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
-                metadata[trackID] = ["name": url.lastPathComponent, "duration": duration, "startSeconds": startSeconds, "path": url.path]
-                project["audioMeta"] = metadata
+                var files = project["audioFiles"] as? [String: String] ?? [:]; files[trackID] = url.path; project["audioFiles"] = files
+                var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets[trackID] = startSeconds; project["audioOffsets"] = offsets
+                let region: [String: Any] = ["id": regionID, "name": url.lastPathComponent, "duration": duration, "startSeconds": startSeconds, "sourceStartSeconds": 0, "path": url.path]
+                var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]; regions[trackID, default: []].append(region); project["audioRegions"] = regions
+                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]; metadata[trackID] = region; project["audioMeta"] = metadata
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
-                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds)])
+                self.sendToWeb("window.ecAudioFileImported", values: ["path": url.path, "name": url.lastPathComponent, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds), "sourceStartSeconds": "0", "regionID": regionID])
             } catch {
                 self.sendToWeb("window.ecAudioError", values: ["message": error.localizedDescription])
             }
