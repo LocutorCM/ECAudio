@@ -223,7 +223,7 @@ function hydrateMixerState(){
  });
  const aux=document.querySelector('.channel[data-id="aux"]'),masterChannel=document.querySelector('.channel[data-id="master"]');
  muteState.aux=!!mixerState.aux?.muted;
- if(aux){aux.querySelector('#m-aux')?.classList.toggle('m-on',!!mixerState.aux?.muted);aux.querySelector('button[onclick*="toggleAuxReverb"]')?.classList.toggle('effect-on',!!mixerState.aux?.reverb);}
+ if(aux){aux.querySelector('#m-aux')?.classList.toggle('m-on',!!mixerState.aux?.muted);aux.querySelector('#s-aux')?.classList.toggle('s-on',mixerState.solo==='aux');aux.querySelector('button[onclick*="toggleAuxReverb"]')?.classList.toggle('effect-on',!!mixerState.aux?.reverb);}
  if(masterChannel){masterChannel.querySelector('#m-master')?.classList.toggle('m-on',!!mixerState.master?.muted);masterChannel.querySelector('button[onclick*="toggleMasterEQ"]')?.classList.toggle('effect-on',!!mixerState.master?.eq);masterChannel.querySelector('button[onclick*="toggleMasterLimiter"]')?.classList.toggle('effect-on',!!mixerState.master?.limiter);}
  if(mixerState.solo)soloTrackID=mixerState.solo;
  sendAudio('applyMixerState',{state:mixerState});
