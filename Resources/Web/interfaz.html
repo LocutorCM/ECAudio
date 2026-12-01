@@ -124,7 +124,12 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
  const selected=()=>document.querySelector('.track-head.selected-track')||trackRows()[0];
  function wireRow(row,id){
    row.dataset.trackId=id;
+   const savedState=window.__ecAudioProject?.mixerState?.tracks?.[String(id)]||{};
+   const savedSolo=window.__ecAudioProject?.mixerState?.solo||null;
    const buttons=row.querySelectorAll('.th-left .ms');
+   if(buttons[0])buttons[0].classList.toggle('m-on',!!savedState.muted||(!!savedSolo&&savedSolo!==String(id)));
+   if(buttons[1])buttons[1].classList.toggle('s-on',savedSolo===String(id));
+   if(buttons[3])buttons[3].classList.toggle('i-on',!!savedState.monitor);
    if(buttons[0]){buttons[0].onclick=()=>{buttons[0].classList.toggle('m-on');send('trackMute',{trackID:id,muted:buttons[0].classList.contains('m-on')});};buttons[0].title='Mute (M)';}
    if(buttons[1]){buttons[1].onclick=()=>{const on=!buttons[1].classList.contains('s-on');document.querySelectorAll('.track-head .th-left .ms:nth-child(2)').forEach((b,i)=>{b.classList.toggle('s-on',on&&trackRows()[i]===row);});trackRows().forEach((r,i)=>{const tid=r.dataset.trackId||String(i+1);const mute=on&&r!==row;const mb=r.querySelector('.th-left .ms');if(mb)mb.classList.toggle('m-on',mute);send('trackMute',{trackID:tid,muted:mute});});};buttons[1].title='Solo (S)';}
    if(buttons[2]){buttons[2].onclick=()=>{trackRows().forEach(r=>r.querySelectorAll('.th-left .ms')[2]?.classList.remove('r-on'));buttons[2].classList.add('r-on');window.ecArmedTrack=id;window.ecSetArmedTrack&&window.ecSetArmedTrack(id);};buttons[2].title='Armar grabación (R)';}
@@ -132,8 +137,11 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!==
    const knobs=row.querySelectorAll('.th-knobs .logic-knob-ring');
    knobs.forEach((knob,index)=>{
      if(knob.dataset.wired==='1')return;knob.dataset.wired='1';
-     let value=0,drag=false,startY=0,startValue=0;
      const isGain=index===0, label=knob.parentElement.querySelector('.logic-pan-val-small');
+     let value=isGain?Math.max(-100,Math.min(100,20*Math.log10(Math.max(.001,Number(savedState.volume??1)))/6*100)):Math.max(-100,Math.min(100,Number(savedState.pan??0)*100));
+     let drag=false,startY=0,startValue=value;
+     knob.style.transform='rotate('+(value*1.35)+'deg)';
+     if(label)label.textContent=isGain?(value/100*6).toFixed(1)+' dB':(value===0?'C':Math.round(Math.abs(value))+(value<0?'L':'R'));
      knob.addEventListener('mousedown',event=>{drag=true;startY=event.clientY;startValue=value;event.preventDefault();});
      window.addEventListener('mousemove',event=>{
        if(!drag)return;value=Math.max(-100,Math.min(100,startValue+(startY-event.clientY)*.8));
