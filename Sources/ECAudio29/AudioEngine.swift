@@ -31,6 +31,8 @@ final class ECAudioEngine {
     private var isRecording = false
     private var masterVolume: Float = 0.85
     private var masterMuted = false
+    private var auxVolume: Float = 1
+    private var auxMuted = false
     private var inputMonitoringEnabled = false
     private var loopEnabled = false
     private var loopStartSeconds: Double = 0
@@ -151,7 +153,13 @@ final class ECAudioEngine {
     }
 
     func setAuxVolume(_ value: Float) {
-        auxMixer.outputVolume = max(0, min(1.5, value))
+        auxVolume = max(0, min(1.5, value))
+        auxMixer.outputVolume = auxMuted ? 0 : auxVolume
+    }
+
+    func setAuxMuted(_ muted: Bool) {
+        auxMuted = muted
+        auxMixer.outputVolume = muted ? 0 : auxVolume
     }
 
     func setGroup(_ group: String, trackID: String) {
