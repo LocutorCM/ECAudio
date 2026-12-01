@@ -970,7 +970,7 @@ final class ECAudioEngine {
             AVAudioConnectionPoint(node: engine.mainMixerNode, bus: 0),
             AVAudioConnectionPoint(node: sendNode, bus: 0)
         ], fromBus: 0, format: nil)
-        mixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+        mixer.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
             guard let self, let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
             let count = Int(buffer.frameLength), channelCount = Int(buffer.format.channelCount)
             guard channelCount > 0 else { return }
