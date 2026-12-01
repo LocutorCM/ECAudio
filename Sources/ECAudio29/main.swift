@@ -703,6 +703,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func restoreAudioFiles() {
+        audioEngine.clearAllAudioRegions()
         let settings = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
         do {
             try audioEngine.applySettings(settings)
@@ -844,6 +845,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "showProject": showScreen("project")
             case "showTrackType":
                 if let project = payload["project"] as? [String: Any] {
+                    if (project["tracks"] as? [[String: Any]] ?? []).isEmpty { audioEngine.clearAllAudioRegions() }
                     UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
                     UserDefaults.standard.removeObject(forKey: "ECAudio29.ProjectFilePath")
                 }
