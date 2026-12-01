@@ -232,7 +232,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               const mainSolo=document.getElementById('s1');mainSolo?.classList.toggle('s-on',savedSolo==='1');
               const masterState=project.mixerState?.master||{};
               document.getElementById('m2')?.classList.toggle('m-on',!!masterState.muted);
-              const initialCount=Math.max(1,Math.min(64,Number(project.trackCount||setup.count||1)));
+              const templateCounts={empty:1,audio:8,beats:10,electronic:12,rock:6,podcast:3,rnb:6,reggaeton:8,lofi:4};
+              const initialCount=Math.max(1,Math.min(64,Number(project.trackCount||setup.count||templateCounts[project.template]||1)));
               ecSend('createTracks',{count:initialCount,tracks:projectTracks,trackSetup:setup});
               ecSend('applyMixerState',{state:project.mixerState||{tracks:{},aux:{},master:{}}});
               const mixerFrame=document.getElementById('mixerFrame');
