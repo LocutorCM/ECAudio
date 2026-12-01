@@ -320,6 +320,7 @@ final class ECAudioEngine {
                     throw NSError(domain: "ECAudio", code: 32, userInfo: [NSLocalizedDescriptionKey: "No hay audio importado para exportar."])
                 }
                 let wasRunning = self.engine.isRunning
+                shouldRestartEngine = wasRunning
                 self.stopPlayback()
                 self.engine.stop()
                 let format = self.engine.mainMixerNode.outputFormat(forBus: 0)
