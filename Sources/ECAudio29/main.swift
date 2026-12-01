@@ -37,15 +37,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 self?.sendToWeb("window.ecAudioOutputLevel", values: ["left": String(left), "right": String(right)])
             }
         }
-        audioEngine.onRecordingFinished = { [weak self] path, name, trackID, duration in
+        audioEngine.onRecordingFinished = { [weak self] path, name, trackID, duration, startSeconds in
             guard let self else { return }
             var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
             var files = project["audioFiles"] as? [String: String] ?? [:]
             files[trackID] = path
             project["audioFiles"] = files
+            var offsets = project["audioOffsets"] as? [String: Double] ?? [:]
+            offsets[trackID] = startSeconds
+            project["audioOffsets"] = offsets
             UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
             DispatchQueue.main.async {
-                self.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name, "trackID": trackID, "duration": String(duration)])
+                self.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds)])
             }
         }
 
