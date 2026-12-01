@@ -46,6 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             var offsets = project["audioOffsets"] as? [String: Double] ?? [:]
             offsets[trackID] = startSeconds
             project["audioOffsets"] = offsets
+            var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
+            metadata[trackID] = ["name": name, "duration": duration, "startSeconds": startSeconds, "path": path]
+            project["audioMeta"] = metadata
+            project["modifiedAt"] = ISO8601DateFormatter().string(from: Date())
             UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
             DispatchQueue.main.async {
                 self.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds)])
