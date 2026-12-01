@@ -682,7 +682,10 @@ final class ECAudioEngine {
 
     func setHighPrecisionMode(_ enabled: Bool) {
         highPrecisionEnabled = enabled
-        for track in tracks.values { track.timePitch.overlap = enabled ? 16 : 8 }
+        for track in tracks.values {
+            track.timePitch.overlap = enabled ? 16 : 8
+            for clip in track.clips { clip.pitchUnit.overlap = enabled ? 16 : 8 }
+        }
     }
 
     func setLowLatencyMode(_ enabled: Bool) {
