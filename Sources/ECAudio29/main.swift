@@ -630,6 +630,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     let trackID = String(id)
                     audioEngine.ensureTrack(trackID)
                     let config = configs.first { ($0["id"] as? String ?? String($0["id"] as? Int ?? -1)) == trackID } ?? setup
+                    let inputName = config["input"] as? String ?? "Input 1"
+                    let inputNumber = Int(inputName.split(whereSeparator: { !$0.isNumber }).last ?? "1") ?? 1
+                    audioEngine.setInputChannel(max(0, inputNumber - 1), trackID: trackID)
                     let output = config["output"] as? String ?? "Stereo Out"
                     if output != "Stereo Out" { audioEngine.setGroup(output, trackID: trackID) }
                 }
