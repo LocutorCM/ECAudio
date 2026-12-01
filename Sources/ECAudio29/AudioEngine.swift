@@ -8,6 +8,7 @@ final class ECAudioEngine {
         let equalizer: AVAudioUnitEQ
         let compressor: AVAudioUnitEffect
         let timePitch: AVAudioUnitTimePitch
+        var plugins: [AVAudioUnit]
         var file: AVAudioFile?
         var sourceURL: URL?
         var volume: Float
@@ -40,7 +41,7 @@ final class ECAudioEngine {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
+        tracks[trackID] = Track(player: track.player, mixer: track.mixer, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
         try startEngineIfNeeded()
     }
 
@@ -78,6 +79,54 @@ final class ECAudioEngine {
     func stopPlayback() {
         loopEnabled = false
         for track in tracks.values { track.player.stop() }
+    }
+
+    func availableAudioUnits() -> [[String: String]] {
+        var result: [[String: String]] = []
+        var description = AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: 0, componentManufacturer: 0, componentFlags: 0, componentFlagsMask: 0)
+        var component: AudioComponent? = AudioComponentFindNext(nil, &description)
+        while let current = component {
+            var info = AudioComponentDescription()
+            AudioComponentGetDescription(current, &info)
+            var name: Unmanaged<CFString>?
+            AudioComponentCopyName(current, &name)
+            let title = (name?.takeRetainedValue() as String?) ?? "Audio Unit"
+            let manufacturer = String(format: "%08X", info.componentManufacturer)
+            result.append(["name": title, "manufacturer": manufacturer, "type": String(info.componentType), "subtype": String(info.componentSubType)])
+            component = AudioComponentFindNext(current, &description)
+        }
+        return result.sorted { $0["manufacturer", default: ""] == $1["manufacturer", default: ""] ? $0["name", default: ""] < $1["name", default: ""] : $0["manufacturer", default: ""] < $1["manufacturer", default: ""] }
+    }
+
+    func loadAudioUnit(manufacturer: UInt32, subtype: UInt32, trackID: String, completion: @escaping (Result<String, Error>) -> Void) {
+        var description = AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: subtype, componentManufacturer: manufacturer, componentFlags: 0, componentFlagsMask: 0)
+        guard AudioComponentFindNext(nil, &description) != nil else {
+            completion(.failure(NSError(domain: "ECAudio", code: 21, userInfo: [NSLocalizedDescriptionKey: "No se encontró el Audio Unit seleccionado."])))
+            return
+        }
+        AVAudioUnit.instantiate(with: description, options: []) { [weak self] unit, error in
+            guard let self, let unit else {
+                completion(.failure(error ?? NSError(domain: "ECAudio", code: 22, userInfo: [NSLocalizedDescriptionKey: "No se pudo cargar el plugin."])))
+                return
+            }
+            do {
+                try self.startEngineIfNeeded()
+                var track = self.makeTrackIfNeeded(trackID)
+                self.engine.attach(unit)
+                self.engine.disconnectNodeOutput(track.timePitch)
+                if let previous = track.plugins.last {
+                    self.engine.disconnectNodeOutput(previous)
+                    self.engine.connect(track.timePitch, to: previous, format: nil)
+                    self.engine.connect(previous, to: unit, format: nil)
+                } else {
+                    self.engine.connect(track.timePitch, to: unit, format: nil)
+                }
+                self.engine.connect(unit, to: track.mixer, format: nil)
+                track.plugins.append(unit)
+                self.tracks[trackID] = track
+                completion(.success(unit.name))
+            } catch { completion(.failure(error)) }
+        }
     }
 
     func setPitchSemitones(_ value: Float, trackID: String) {
@@ -233,7 +282,7 @@ final class ECAudioEngine {
         engine.connect(compressor, to: timePitch, format: nil)
         engine.connect(timePitch, to: mixer, format: nil)
         engine.connect(mixer, to: engine.mainMixerNode, format: nil)
-        let created = Track(player: player, mixer: mixer, equalizer: equalizer, compressor: compressor, timePitch: timePitch, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
+        let created = Track(player: player, mixer: mixer, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
         return created
     }
