@@ -383,6 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "inputMonitor": try audioEngine.setInputMonitoring(payload["enabled"] as? Bool ?? false)
             case "startRecording": try audioEngine.startRecording(trackID: payload["trackID"] as? String ?? "1")
             case "stopRecording": audioEngine.stopRecording()
+            case "trackPitch": audioEngine.setPitchSemitones(Float(payload["semitones"] as? Double ?? 0), trackID: payload["trackID"] as? String ?? "1")
             case "trackVolume": audioEngine.setVolume(Float(payload["value"] as? Double ?? 1), trackID: payload["trackID"] as? String ?? "1")
             case "trackMute":
                 let trackID = payload["trackID"] as? String ?? "1"
