@@ -30,7 +30,12 @@ function ecRenderImportedRegion(data={}) {
   const targetLane=row?.querySelector('.lane')||document.getElementById('lane');
   if(!targetLane)return;
   targetLane.querySelectorAll('.region,.audio-region').forEach(node=>node.remove());
-  const project=window.__ecAudioProject||{};
+  const project=window.__ecAudioProject||(window.__ecAudioProject={});
+  project.audioMeta=project.audioMeta||{};
+  project.audioMeta[id]={name:data.name||'Audio importado',duration:Number(data.duration)||4,startSeconds:Number(data.startSeconds)||0,path:data.path||''};
+  project.audioFiles=project.audioFiles||{};if(data.path)project.audioFiles[id]=data.path;
+  project.audioOffsets=project.audioOffsets||{};project.audioOffsets[id]=Number(data.startSeconds)||0;
+  try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
   const tempo=Math.max(40,Number(project.tempo)||120);
   const beats=Number(project.timeSignature?.beats||4);
   const secondsPerBar=beats*60/tempo;
