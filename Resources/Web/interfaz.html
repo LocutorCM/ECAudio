@@ -375,6 +375,10 @@ window.ecAudioRecordingLevel=function(level){
   if(!region)return;
   const id=String(region.closest('.track-head')?.dataset.trackId||'1');
   region.closest('.lane')?.querySelectorAll('.region').forEach(item=>item.remove());
+  const project=window.__ecAudioProject||{};
+  ['audioMeta','audioFiles','audioOffsets'].forEach(key=>{if(project[key])delete project[key][id];});
+  window.__ecAudioProject=project;
+  try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
   send('removeTrackAudio',{trackID:id});
   selectedRegion=null;
  }
