@@ -44,7 +44,7 @@ function renderMixer(){
       <div class="logic-knob-labels"><span>L</span><span>C</span><span>R</span></div>
       <div class="logic-knob-val" id="panVal-${t.id}">C</div>
       <div class="fader-wrap"><div class="fader-track" id="fTrack-${t.id}"><div class="fader-cap" id="fCap-${t.id}"></div></div><div class="vu"><div class="vu-fill" id="vu-${t.id}"></div></div></div>
-      <div class="ms-row"><button class="ms" type="button" onclick="importTrackAudio('${t.id}')" title="Importar audio a esta pista">＋</button><button class="ms" id="m-${t.id}" onclick="toggleMS('m-${t.id}')">M</button><button class="ms ${t.id==='1'?'s-on':''}" id="s-${t.id}" onclick="toggleMS('s-${t.id}')">S</button><button class="ms" id="r-${t.id}" onclick="toggleR('r-${t.id}')">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div>
+      <div class="ms-row"><button class="ms" type="button" onclick="importTrackAudio('${t.id}')" title="Importar audio a esta pista">＋</button><button class="ms" id="m-${t.id}" onclick="toggleMS('m-${t.id}')">M</button><button class="ms" id="s-${t.id}" onclick="toggleMS('s-${t.id}')">S</button><button class="ms" id="r-${t.id}" onclick="toggleR('r-${t.id}')">R</button><button class="ms" style="background:#00e5ff;color:#000">I</button></div>
       <div class="ch-bottom">${t.name}</div>
     </div>`;
   });
