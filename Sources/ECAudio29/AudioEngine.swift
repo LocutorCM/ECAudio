@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import AudioToolbox
 import CoreAudio
+import Darwin
 
 final class ECAudioEngine {
     private struct Track {
@@ -42,6 +43,7 @@ final class ECAudioEngine {
     private var configuredSampleRate: Double = 44100
     private var lowLatencyEnabled = false
     private var highPrecisionEnabled = false
+    private var latencyCompensationEnabled = true
     private var masterVolume: Float = 0.85
     private var masterMuted = false
     private var auxVolume: Float = 1
@@ -99,6 +101,7 @@ final class ECAudioEngine {
         configuredSampleRate = settings["sampleRate"] as? Double ?? configuredSampleRate
         setLowLatencyMode(settings["swLowLat"] as? Bool ?? false)
         setHighPrecisionMode(settings["swPrecision"] as? Bool ?? false)
+        latencyCompensationEnabled = settings["swLatency"] as? Bool ?? true
         let wasRunning = engine.isRunning
         if wasRunning { engine.stop() }
         func assignDevice(_ uid: String?, to node: AVAudioIONode) throws {
@@ -167,7 +170,7 @@ final class ECAudioEngine {
     func play(fromSeconds: Double = 0) throws {
         try startEngineIfNeeded()
         isPlaying = true
-        var activePlayers: [AVAudioPlayerNode] = []
+        var activeTracks: [(String, Track)] = []
         for (id, track) in tracks {
             guard let file = track.file else { continue }
             track.player.stop()
@@ -175,14 +178,22 @@ final class ECAudioEngine {
             let requestedFrame = max(0, min(file.length, AVAudioFramePosition(max(0, fromSeconds) * rate)))
             if loopEnabled {
                 scheduleLoopSegment(for: track.player, file: file, trackID: id, firstFrame: requestedFrame)
-                activePlayers.append(track.player)
+                activeTracks.append((id, track))
             } else if requestedFrame < file.length {
                 track.player.scheduleSegment(file, startingFrame: requestedFrame, frameCount: AVAudioFrameCount(file.length - requestedFrame), at: nil)
-                activePlayers.append(track.player)
+                activeTracks.append((id, track))
             }
         }
-        let commonStart = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.05))
-        activePlayers.forEach { $0.play(at: commonStart) }
+        let reportedLatency: (Track) -> TimeInterval = { track in
+            track.equalizer.latency + track.compressor.latency + track.timePitch.latency + track.plugins.reduce(0) { $0 + $1.latency }
+        }
+        let maximumLatency = latencyCompensationEnabled ? (activeTracks.map { reportedLatency($0.1) }.max() ?? 0) : 0
+        let commonHostTime = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.05)
+        for (_, track) in activeTracks {
+            let additionalDelay = latencyCompensationEnabled ? max(0, maximumLatency - reportedLatency(track)) : 0
+            let start = AVAudioTime(hostTime: commonHostTime + AVAudioTime.hostTime(forSeconds: additionalDelay))
+            track.player.play(at: start)
+        }
     }
 
     private func scheduleLoopSegment(for player: AVAudioPlayerNode, file: AVAudioFile, trackID: String, firstFrame: AVAudioFramePosition? = nil) {
