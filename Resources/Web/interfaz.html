@@ -219,9 +219,9 @@ window.ecAudioRecordingLevel=function(level){
    const box=document.createElement('div');box.id='ecTransportExtras';box.innerHTML='<button id="ecMetro">Click</button><input id="ecBpm" type="number" min="40" max="300" value="120" title="BPM"><button id="ecTimeSig">4/4</button><button id="ecLoop">Loop</button><button id="ecPlugins">AU/VST</button>';
    transport.parentElement.appendChild(box);
    box.querySelector('#ecMetro').onclick=toggleMetro;
-   box.querySelector('#ecBpm').onchange=e=>{bpm=Math.max(40,Math.min(300,Number(e.target.value)||120));const v=document.getElementById('tempoValue');if(v)v.textContent=bpm;};
+   box.querySelector('#ecBpm').onchange=e=>{bpm=Math.max(40,Math.min(300,Number(e.target.value)||120));const v=document.getElementById('tempoValue');if(v)v.textContent=bpm;if(metroOn){metroOn=false;toggleMetro();}if(loop)drawLoop();};
    box.querySelector('#ecTimeSig').onclick=()=>{beats=beats===4?3:beats===3?6:4;box.querySelector('#ecTimeSig').textContent=beats+'/4';};
-   box.querySelector('#ecLoop').onclick=()=>{if(loop){loop=null;clearInterval(loopTimer);document.querySelector('.ec-loop-range')?.remove();}else if(!loop){loop={start:0,end:4};drawLoop();}};
+   box.querySelector('#ecLoop').onclick=()=>{if(loop){loop=null;clearInterval(loopTimer);document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());send('clearLoop');}else if(!loop){loop={start:0,end:4};drawLoop();}};
    box.querySelector('#ecPlugins').onclick=()=>{const p=document.getElementById('ecVstPanel');p.style.display=p.style.display==='block'?'none':'block';};
   }
   document.querySelectorAll('.ruler').forEach(r=>{
@@ -232,7 +232,7 @@ window.ecAudioRecordingLevel=function(level){
    r.addEventListener('dblclick',()=>{loop={start:0,end:r.clientWidth/4};drawLoop();});
   });
  }
- function drawLoop(){document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());if(!loop)return;document.querySelectorAll('.lane').forEach(l=>{const d=document.createElement('div');d.className='ec-loop-range';d.style.left=loop.start+'px';d.style.width=(loop.end-loop.start)+'px';l.appendChild(d);});}
+ function drawLoop(){document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());if(!loop){send('clearLoop');return;}const secondsPerBar=beats*60/bpm;send('setLoop',{startSeconds:(loop.start/80)*secondsPerBar,endSeconds:(loop.end/80)*secondsPerBar});document.querySelectorAll('.lane').forEach(l=>{const d=document.createElement('div');d.className='ec-loop-range';d.style.left=loop.start+'px';d.style.width=(loop.end-loop.start)+'px';l.appendChild(d);});}
  function toggleMetro(){metroOn=!metroOn;const b=document.getElementById('ecMetro');if(b)b.style.background=metroOn?'#00d9a0':'#10141c';clearInterval(metroTimer);if(metroOn){beatIndex=0;const tick=()=>{try{const C=window.AudioContext||window.webkitAudioContext;window.ecMetroCtx=window.ecMetroCtx||new C();const c=window.ecMetroCtx,o=c.createOscillator(),g=c.createGain();o.frequency.value=beatIndex%beats===0?1400:900;g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.15,c.currentTime+.004);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.045);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.05);}catch(_){}beatIndex++;};tick();metroTimer=setInterval(tick,60000/bpm);} }
  function selectRegion(el){allRegions().forEach(r=>r.classList.remove('ec-region-selected'));selectedRegion=el;el.classList.add('ec-region-selected');}
  function editor(){
