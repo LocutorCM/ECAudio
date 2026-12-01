@@ -1,64 +1,65 @@
-
-let playing=false, rec=false, timer=null, pos=0, step=0;
-let audioCtx=null, master=null, panNode1=null, panNode2=null;
-function initAudio(){ if(!audioCtx){ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); master=audioCtx.createGain(); master.gain.value=0.8; panNode1=audioCtx.createStereoPanner(); panNode2=audioCtx.createStereoPanner(); panNode1.connect(master); panNode2.connect(master); master.connect(audioCtx.destination);} if(audioCtx.state==='suspended') audioCtx.resume(); }
-function kick(panNode){ initAudio(); let o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.frequency.setValueAtTime(140,audioCtx.currentTime); o.frequency.exponentialRampToValueAtTime(40,audioCtx.currentTime+0.25); g.gain.setValueAtTime(0.5,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.25); o.connect(g); g.connect(panNode||master); o.start(); o.stop(audioCtx.currentTime+0.25); }
-function hihat(panNode){ initAudio(); let len=audioCtx.sampleRate*0.05, buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate), d=buf.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1; let s=audioCtx.createBufferSource(); s.buffer=buf; let f=audioCtx.createBiquadFilter(); f.type='highpass'; f.frequency.value=7000; let g=audioCtx.createGain(); g.gain.setValueAtTime(0.12,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.05); s.connect(f); f.connect(g); g.connect(panNode||master); s.start(); }
-function togglePlay(){ initAudio(); playing=!playing; document.getElementById('btnPlay').classList.toggle('active-play',playing); if(playing){ timer=setInterval(()=>{ step++; pos+=3; if(pos>900) pos=0; document.getElementById('playhead').style.left=pos+'px'; let bar=Math.floor(pos/80)+1; document.getElementById('lcdBar').textContent='00'+bar+' 1 1'; if(step%8===0) kick(panNode1); if(step%4===0) hihat(panNode1); document.getElementById('vu1').style.height=(Math.random()*60+30)+'%'; document.getElementById('vu2').style.height=(Math.random()*60+30)+'%'; },60);} else { clearInterval(timer); document.getElementById('vu1').style.height='6%'; document.getElementById('vu2').style.height='6%'; } }
-function stop(){ playing=false; clearInterval(timer); document.getElementById('btnPlay').classList.remove('active-play'); pos=0; document.getElementById('playhead').style.left=pos+'px'; document.getElementById('lcdBar').textContent='001 1 1'; }
+let playing=false, rec=false, timer=null, pos=0;
+const trackState = { volume: 1, pan: 0, muted: false };
+function sendAudio(action,payload={}) { if(window.__ecAudioSend) window.__ecAudioSend(action,payload); }
+function togglePlay(){
+  playing=!playing;
+  document.getElementById('btnPlay')?.classList.toggle('active-play',playing);
+  if(playing){
+    sendAudio('play');
+    timer=setInterval(()=>{ pos+=3; if(pos>900) pos=0; const head=document.getElementById('playhead'); if(head) head.style.left=pos+'px'; const bar=document.getElementById('lcdBar'); if(bar) bar.textContent='00'+(Math.floor(pos/80)+1)+' 1 1'; },60);
+  } else { clearInterval(timer); sendAudio('stop'); }
+}
+function stop(){ playing=false; clearInterval(timer); sendAudio('stop'); document.getElementById('btnPlay')?.classList.remove('active-play'); pos=0; const h=document.getElementById('playhead'); if(h) h.style.left='0px'; const b=document.getElementById('lcdBar'); if(b) b.textContent='001 1 1'; }
 function toStart(){ stop(); }
-function back(){ pos=Math.max(0,pos-80); document.getElementById('playhead').style.left=pos+'px'; }
-function toggleRec(){ rec=!rec; document.getElementById('btnRec').classList.toggle('active-rec',rec); }
-function toggleMS(id){ document.getElementById(id).classList.toggle('m-on'); document.getElementById(id).classList.toggle('s-on'); }
-// ===== RUEDAS LOGIC PRO - TODAS FUNCIONAN =====
-function makeLogicKnob(id,valId,isPan,panNode){
-  let el=document.getElementById(id), val=0, dragging=false, startY=0, startVal=0;
-  el.addEventListener('mousedown',e=>{dragging=true; startY=e.clientY; startVal=val;});
+function back(){ pos=Math.max(0,pos-80); const h=document.getElementById('playhead'); if(h) h.style.left=pos+'px'; }
+function toggleRec(){
+  rec=!rec;
+  document.getElementById('btnRec')?.classList.toggle('active-rec',rec);
+  sendAudio(rec?'startRecording':'stopRecording',{trackID:'1'});
+}
+function toggleMS(id){
+  const el=document.getElementById(id); if(!el) return;
+  el.classList.toggle('m-on');
+  const muted=el.classList.contains('m-on');
+  if(id==='m1') { trackState.muted=muted; sendAudio('trackMute',{trackID:'1',muted}); }
+}
+function importAudioFile(){ sendAudio('importAudio'); }
+window.ecAudioFileImported = ({name}) => {
+  const title=document.getElementById('projectTitle'); if(title) title.textContent=(name||'Audio importado')+' — EC Audio 29';
+  const sub=document.querySelector('.th-sub'); if(sub) sub.textContent='Audio importado • '+(name||'archivo');
+  const lane=document.getElementById('lane');
+  if(lane){ lane.querySelector('.audio-region')?.remove(); const region=document.createElement('div'); region.className='audio-region'; region.textContent=name||'Audio'; Object.assign(region.style,{position:'absolute',left:'0',top:'8px',height:'52px',width:'320px',background:'linear-gradient(90deg,#075d69,#0aa6b5)',border:'1px solid #27eaff',borderRadius:'5px',padding:'8px',color:'#fff',overflow:'hidden'}); lane.appendChild(region); }
+};
+window.ecAudioRecordingFinished = ({name}) => { rec=false; document.getElementById('btnRec')?.classList.remove('active-rec'); window.ecAudioFileImported({name}); };
+window.ecAudioError = ({message}) => { alert('EC Audio 29: '+message); rec=false; document.getElementById('btnRec')?.classList.remove('active-rec'); };
+function makeLogicKnob(id,valId,isPan,trackID){
+  const el=document.getElementById(id); if(!el) return;
+  let val=0,dragging=false,startY=0,startVal=0;
+  el.addEventListener('mousedown',e=>{dragging=true;startY=e.clientY;startVal=val;e.preventDefault();});
   window.addEventListener('mousemove',e=>{
-    if(!dragging) return;
+    if(!dragging)return;
     val=Math.max(-100,Math.min(100,startVal+(startY-e.clientY)*0.8));
-    el.style.transform=`rotate(${val*1.35}deg)`;
-    if(isPan){
-      let txt = val===0 ? 'C' : (val<0 ? Math.round(Math.abs(val))+'L' : Math.round(val)+'R');
-      document.getElementById(valId).textContent=txt;
-      document.getElementById(valId).style.color = val===0 ? '#fff' : (val<0 ? '#00e5ff' : '#ff2d95');
-      const targetPan = id==='pan1' || id==='thPan' ? panNode1 : (id==='pan2' ? panNode2 : panNode); if(targetPan && audioCtx) targetPan.pan.value = val/100;
-    } else {
-      let db = (val/100*6).toFixed(1);
-      document.getElementById(valId).textContent=db+' dB';
-    }
+    el.style.transform='rotate('+(val*1.35)+'deg)';
+    const label=document.getElementById(valId); if(!label)return;
+    if(isPan){ label.textContent=val===0?'C':(val<0?Math.round(-val)+'L':Math.round(val)+'R'); sendAudio('trackPan',{trackID,value:val/100}); }
+    else { const db=(val/100*6).toFixed(1); label.textContent=db+' dB'; trackState.volume=Math.pow(10,db/20); sendAudio('trackVolume',{trackID,value:trackState.volume}); }
   });
   window.addEventListener('mouseup',()=>dragging=false);
-  el.addEventListener('dblclick',()=>{
-    val=0; el.style.transform=`rotate(0deg)`;
-    document.getElementById(valId).textContent = isPan ? 'C' : '0.0 dB';
-    document.getElementById(valId).style.color='#fff';
-    const targetPan = id==='pan1' || id==='thPan' ? panNode1 : (id==='pan2' ? panNode2 : panNode); if(targetPan && audioCtx) targetPan.pan.value=0;
-  });
+  el.addEventListener('dblclick',()=>{val=0;el.style.transform='rotate(0deg)';const label=document.getElementById(valId);if(label)label.textContent=isPan?'C':'0.0 dB';sendAudio(isPan?'trackPan':'trackVolume',{trackID,value:isPan?0:1});});
 }
-makeLogicKnob('pan1','pan1Val',true,panNode1);
-makeLogicKnob('pan2','pan2Val',true,panNode2);
-makeLogicKnob('thVol','thVolVal',false,null);
-makeLogicKnob('thPan','thPanVal',true,panNode1);
-function makeFader(capId,trackId){ let cap=document.getElementById(capId), track=document.getElementById(trackId), drag=false; cap.addEventListener('mousedown',()=>drag=true); window.addEventListener('mousemove',e=>{ if(!drag) return; let r=track.getBoundingClientRect(); let y=Math.max(0,Math.min(r.height-33,e.clientY-r.top)); cap.style.top=y+'px'; if(master) master.gain.value=1-(y/(r.height-33)); }); window.addEventListener('mouseup',()=>drag=false); }
-makeFader('fCap1','fTrack1'); makeFader('fCap2','fTrack2');
-let mk=document.getElementById('masterKnob'), ms=document.getElementById('masterSlider'), mdrag=false; mk.addEventListener('mousedown',()=>mdrag=true); window.addEventListener('mousemove',e=>{ if(!mdrag) return; let r=ms.getBoundingClientRect(); let x=Math.max(0,Math.min(r.width-18,e.clientX-r.left)); mk.style.left=x+'px'; if(master) master.gain.value=x/(r.width-18); }); window.addEventListener('mouseup',()=>mdrag=false);
-document.addEventListener('keydown',e=>{ if(e.code==='Space' && e.target.tagName!=='BUTTON'){ e.preventDefault(); togglePlay(); }});
-
-
-// Recuperar el proyecto elegido y reflejarlo en la superficie principal.
+function makeFader(capId,trackId,channelID){
+  const cap=document.getElementById(capId),track=document.getElementById(trackId);if(!cap||!track)return;
+  let drag=false;
+  cap.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});
+  window.addEventListener('mousemove',e=>{if(!drag)return;const r=track.getBoundingClientRect();const y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));cap.style.top=y+'px';const gain=1.5*(1-y/(r.height-33));sendAudio(channelID==='master'?'masterVolume':'trackVolume',{trackID:channelID,value:gain});});
+  window.addEventListener('mouseup',()=>drag=false);
+}
+makeLogicKnob('pan1','pan1Val',true,'1');
+makeLogicKnob('pan2','pan2Val',true,'1');
+makeLogicKnob('thVol','thVolVal',false,'1');
+makeLogicKnob('thPan','thPanVal',true,'1');
+makeFader('fCap1','fTrack1','1');makeFader('fCap2','fTrack2','master');
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!['BUTTON','INPUT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();togglePlay();}});
 (function hydrateProject(){
-  try {
-    const project=(window.__ecAudioProject || JSON.parse(localStorage.getItem('ecAudio29.project')||'{}'));
-    if(project.name) document.getElementById('projectTitle').textContent=project.name+' — EC Audio 29';
-    if(project.tempo) document.getElementById('tempoValue').textContent=String(project.tempo).replace(/[^0-9]/g,'');
-    const setup=project.trackSetup;
-    if(setup){
-      const trackName=(setup.typeName||'Audio')+' 1';
-      document.querySelector('.th-name').textContent=trackName;
-      document.querySelector('.th-sub').textContent=(setup.typeName||'Audio')+' • '+(setup.input||'Input 1')+' • '+(setup.format||'Mono');
-      const inspector=document.querySelector('.ins-title:nth-of-type(2)');
-      if(inspector) inspector.textContent='Pista: '+trackName;
-    }
-  } catch(e) { console.warn('No se pudo recuperar el proyecto',e); }
+  try{const project=window.__ecAudioProject||JSON.parse(localStorage.getItem('ecAudio29.project')||'{}');if(project.name){const t=document.getElementById('projectTitle');if(t)t.textContent=project.name+' — EC Audio 29';}if(project.tempo){const t=document.getElementById('tempoValue');if(t)t.textContent=String(project.tempo).replace(/[^0-9]/g,'');}const setup=project.trackSetup;if(setup){const name=(setup.typeName||'Audio')+' 1';const n=document.querySelector('.th-name');if(n)n.textContent=name;const s=document.querySelector('.th-sub');if(s)s.textContent=(setup.typeName||'Audio')+' • '+(setup.input||'Input 1')+' • '+(setup.format||'Mono');}}catch(e){console.warn(e);}
 })();
