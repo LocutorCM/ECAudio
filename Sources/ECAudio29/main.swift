@@ -112,7 +112,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   key: document.getElementById('tono')?.value || 'Do mayor',
                   createdAt: new Date().toISOString()
                 };
-                try { localStorage.setItem('ecAudio29.project', JSON.stringify(project)); } catch (_) {}
+                try {
+                  localStorage.setItem('ecAudio29.project', JSON.stringify(project));
+                  localStorage.setItem('ecAudio29.recentProject', JSON.stringify(project));
+                } catch (_) {}
                 window.__ecAudioProject = project;
                 window.__ecAudioSend('showTrackType', {project});
               };
