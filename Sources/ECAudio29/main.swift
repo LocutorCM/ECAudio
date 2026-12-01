@@ -184,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               window.togglePlay=function(){
                 if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);ecSend('stop');document.getElementById('btnPlay')?.classList.remove('on-play');return;}
                 ecPlaying=true;document.getElementById('btnPlay')?.classList.add('on-play');
+                window.ecSetTransportPlaying?.(true,ecTempo);
                 ecSend('play',{startSeconds:ecPosition*4*60/(80*ecTempo)});
                 ecLastFrame=0;
                 const tick=now=>{
@@ -200,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 ecTimer=requestAnimationFrame(tick);
               };
               window.stop=function(){
-                ecPlaying=false;cancelAnimationFrame(ecTimer);ecSend('stop');document.getElementById('btnPlay')?.classList.remove('on-play');
+                ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');document.getElementById('btnPlay')?.classList.remove('on-play');
                 ecPosition=0;const head=document.getElementById('playhead');if(head){head.style.transform='translate3d(0,0,0)';head.style.left='0px';}
                 const bar=document.getElementById('lcdBar');if(bar)bar.textContent='001 1 1';
               };
