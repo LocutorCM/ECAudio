@@ -351,6 +351,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 const message=data.message||'Exportación terminada';
                 if(data.success==='true')alert(message);else alert('EC Audio 29: '+message);
               };
+              const trackState=(id)=>{
+                const p=mixerProject();
+                if(id==='master')return p.mixerState.master||(p.mixerState.master={});
+                return p.mixerState.tracks[String(id)]||(p.mixerState.tracks[String(id)]={});
+              };
+              const wirePan=(id,labelID,trackID)=>{
+                const knob=document.getElementById(id),label=document.getElementById(labelID);if(!knob)return;
+                const state=trackState(trackID);let value=Math.max(-100,Math.min(100,Number(state.pan||0)*100)),drag=false,startY=0,startValue=value;
+                const paint=()=>{knob.style.transform='rotate('+(value*1.35)+'deg)';if(label)label.textContent=value===0?'C':Math.round(Math.abs(value))+(value<0?'L':'R');};
+                paint();
+                knob.addEventListener('mousedown',e=>{drag=true;startY=e.clientY;startValue=value;e.preventDefault();});
+                window.addEventListener('mousemove',e=>{
+                  if(!drag)return;value=Math.max(-100,Math.min(100,startValue+(startY-e.clientY)*.8));paint();state.pan=value/100;
+                  if(trackID==='master')ecSend('masterPan',{value:value/100});else ecSend('trackPan',{trackID,value:value/100});
+                });
+                window.addEventListener('mouseup',()=>{if(drag){drag=false;saveMainMixerState();}});
+                knob.addEventListener('dblclick',()=>{value=0;state.pan=0;paint();if(trackID==='master')ecSend('masterPan',{value:0});else ecSend('trackPan',{trackID,value:0});saveMainMixerState();});
+              };
+              const wireFader=(capID,trackID,channelID)=>{
+                const cap=document.getElementById(capID),track=document.getElementById(trackID);if(!cap||!track)return;
+                const state=trackState(channelID);let gain=Number(state.volume??(channelID==='master'?.85:1)),drag=false;
+                const paint=()=>{const r=track.getBoundingClientRect();cap.style.top=Math.max(0,Math.min(r.height-33,(1-gain/1.5)*(r.height-33)))+'px';};
+                paint();
+                cap.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});
+                window.addEventListener('mousemove',e=>{
+                  if(!drag)return;const r=track.getBoundingClientRect(),y=Math.max(0,Math.min(r.height-33,e.clientY-r.top));
+                  cap.style.top=y+'px';gain=1.5*(1-y/(r.height-33));state.volume=gain;
+                  ecSend(channelID==='master'?'masterVolume':'trackVolume',channelID==='master'?{value:gain}:{trackID:channelID,value:gain});
+                });
+                window.addEventListener('mouseup',()=>{if(drag){drag=false;saveMainMixerState();}});
+                cap.addEventListener('dblclick',()=>{gain=channelID==='master'?.85:1;state.volume=gain;paint();ecSend(channelID==='master'?'masterVolume':'trackVolume',channelID==='master'?{value:gain}:{trackID:channelID,value:gain});saveMainMixerState();});
+              };
+              wirePan('pan1','pan1Val','1');wirePan('pan2','pan2Val','master');
+              wireFader('fCap1','fTrack1','1');wireFader('fCap2','fTrack2','master');
+              const masterSlider=document.getElementById('masterSlider'),masterKnob=document.getElementById('masterKnob');
+              if(masterSlider&&masterKnob){
+                const state=trackState('master');let gain=Number(state.volume??.85),drag=false;
+                const paint=()=>{const width=masterSlider.clientWidth-18;masterKnob.style.left=Math.max(0,Math.min(width,gain/1.5*width))+'px';};
+                paint();masterKnob.addEventListener('mousedown',e=>{drag=true;e.preventDefault();});
+                window.addEventListener('mousemove',e=>{if(!drag)return;const r=masterSlider.getBoundingClientRect(),x=Math.max(0,Math.min(r.width-18,e.clientX-r.left));masterKnob.style.left=x+'px';gain=1.5*x/(r.width-18);state.volume=gain;ecSend('masterVolume',{value:gain});});
+                window.addEventListener('mouseup',()=>{if(drag){drag=false;saveMainMixerState();}});
+                masterKnob.addEventListener('dblclick',()=>{gain=.85;state.volume=gain;paint();ecSend('masterVolume',{value:gain});saveMainMixerState();});
+              }
+              const firstStrip=document.querySelector('.channel-area .strip:first-child'),masterStrip=document.querySelector('.channel-area .strip:nth-child(2)');
+              const bindSlot=(slot,title,fn)=>{if(slot){slot.style.cursor='pointer';slot.title=title;slot.addEventListener('click',fn);}};
+              const toggleTrackEffect=(key,action,slot)=>{
+                const state=trackState('1'),enabled=!state[key];state[key]=enabled;slot?.classList.toggle('effect-on',enabled);
+                ecSend(action,{trackID:'1',enabled});saveMainMixerState();
+              };
+              const toggleMasterEffect=(key,action,slot)=>{
+                const state=trackState('master'),enabled=!state[key];state[key]=enabled;slot?.classList.toggle('effect-on',enabled);
+                ecSend(action,{enabled});saveMainMixerState();
+              };
+              const cycleOutput=(slot)=>{
+                const state=trackState('1'),groups=['Grupo 1','Grupo 2','Stereo Out'],current=state.group||'Stereo Out';
+                const next=groups[(groups.indexOf(current)+1)%groups.length];state.group=next;if(slot)slot.textContent=next;
+                ecSend('trackGroup',{trackID:'1',group:next});saveMainMixerState();
+              };
+              const firstSlots=firstStrip?.querySelectorAll('.slot')||[];
+              bindSlot(firstSlots[0],'Insertar Audio Unit',()=>window.ecOpenPlugins?.());
+              bindSlot(firstSlots[1],'Activar o desactivar ecualizador',()=>toggleTrackEffect('eq','trackEQ',firstSlots[1]));
+              bindSlot(firstSlots[2],'Configurar entrada de audio',()=>ecSend('showSettings'));
+              bindSlot(firstSlots[3],'Abrir Audio Units',()=>window.ecOpenPlugins?.());
+              bindSlot(firstSlots[4],'Activar o desactivar envío al Aux',()=>{const state=trackState('1'),enabled=!(Number(state.send)>0);state.send=enabled?.35:0;firstSlots[4].classList.toggle('effect-on',enabled);ecSend('trackSendLevel',{trackID:'1',value:state.send});saveMainMixerState();});
+              bindSlot(firstSlots[5],'Cambiar salida de pista',()=>cycleOutput(firstSlots[5]));
+              bindSlot(firstSlots[6],'Cambiar grupo de pista',()=>cycleOutput(firstSlots[6]));
+              bindSlot(firstSlots[7],'Leer/escribir automatización',()=>{const enabled=window.ecToggleAutomation?.('1');firstSlots[7].classList.toggle('effect-on',!!enabled);});
+              const masterSlots=masterStrip?.querySelectorAll('.slot')||[];
+              bindSlot(masterSlots[0],'Ajustes de audio',()=>ecSend('showSettings'));
+              bindSlot(masterSlots[1],'Ecualizador Master',()=>toggleMasterEffect('eq','masterEQ',masterSlots[1]));
+              bindSlot(masterSlots[2],'Limitador Master',()=>toggleMasterEffect('limiter','masterLimiter',masterSlots[2]));
+              bindSlot(masterSlots[3],'Audio Units',()=>window.ecOpenPlugins?.());
+              bindSlot(masterSlots[4],'Ajustes de salida',()=>ecSend('showSettings'));
+              bindSlot(masterSlots[5],'Automatización Master',()=>{const enabled=window.ecToggleAutomation?.('master');masterSlots[5].classList.toggle('effect-on',!!enabled);});
+              const bounceButton=masterStrip?.querySelector('.ms-row button:nth-child(2)');
+              if(bounceButton){bounceButton.title='Exportar mezcla completa';bounceButton.onclick=()=>ecSend('bounceProject');}
               window.ecOpenPlugins=function(){
                 const panel=document.getElementById('ecVstPanel');if(!panel)return;
                 panel.style.display='block';ecSend('listAudioUnits');
