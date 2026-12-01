@@ -114,30 +114,41 @@ final class ECAudioEngine {
             let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &selectedID, UInt32(MemoryLayout<AudioDeviceID>.size))
             guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status), userInfo: [NSLocalizedDescriptionKey: "No se pudo seleccionar el dispositivo de audio."]) }
         }
-        try assignDevice(settings["outputDevice"] as? String, to: engine.outputNode)
-        try assignDevice(settings["inputDevice"] as? String, to: engine.inputNode)
-        if (settings["inputDevice"] as? String) == "none" {
-            if inputMonitoringEnabled { engine.disconnectNodeOutput(engine.inputNode) }
-            inputMonitoringEnabled = false
-        }
-        let frameSizes: [UInt32] = [32,64,128,256,512,1024,2048,4096]
-        let selectedIndex = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
-        let index = (settings["swLowLat"] as? Bool ?? false) ? min(selectedIndex, 1) : selectedIndex
-        let selectedDevices = [
-            (settings["outputDevice"] as? String).flatMap { deviceID(for: $0) },
-            (settings["inputDevice"] as? String).flatMap { deviceID(for: $0) }
-        ].compactMap { $0 }
-        for device in Set(selectedDevices) {
-            var bufferAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyBufferFrameSize, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-            var frames = frameSizes[index]
-            _ = AudioObjectSetPropertyData(device, &bufferAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &frames)
-            if let sampleRate = settings["sampleRate"] as? Double {
-                var rateAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-                var rate = sampleRate
-                _ = AudioObjectSetPropertyData(device, &rateAddress, 0, nil, UInt32(MemoryLayout<Double>.size), &rate)
+        do {
+            try assignDevice(settings["outputDevice"] as? String, to: engine.outputNode)
+            try assignDevice(settings["inputDevice"] as? String, to: engine.inputNode)
+            if (settings["inputDevice"] as? String) == "none" {
+                if inputMonitoringEnabled { engine.disconnectNodeOutput(engine.inputNode) }
+                inputMonitoringEnabled = false
             }
+            let frameSizes: [UInt32] = [32,64,128,256,512,1024,2048,4096]
+            let selectedIndex = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
+            let index = (settings["swLowLat"] as? Bool ?? false) ? min(selectedIndex, 1) : selectedIndex
+            let selectedDevices = [
+                (settings["outputDevice"] as? String).flatMap { deviceID(for: $0) },
+                (settings["inputDevice"] as? String).flatMap { deviceID(for: $0) }
+            ].compactMap { $0 }
+            for device in Set(selectedDevices) {
+                var bufferAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyBufferFrameSize, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+                var frames = frameSizes[index]
+                let bufferStatus = AudioObjectSetPropertyData(device, &bufferAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &frames)
+                guard bufferStatus == noErr else {
+                    throw NSError(domain: NSOSStatusErrorDomain, code: Int(bufferStatus), userInfo: [NSLocalizedDescriptionKey: "El dispositivo no admite el tamaño de búfer seleccionado."])
+                }
+                if let sampleRate = settings["sampleRate"] as? Double {
+                    var rateAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+                    var rate = sampleRate
+                    let rateStatus = AudioObjectSetPropertyData(device, &rateAddress, 0, nil, UInt32(MemoryLayout<Double>.size), &rate)
+                    guard rateStatus == noErr else {
+                        throw NSError(domain: NSOSStatusErrorDomain, code: Int(rateStatus), userInfo: [NSLocalizedDescriptionKey: "El dispositivo no admite la frecuencia de muestreo seleccionada."])
+                    }
+                }
+            }
+            if wasRunning { try engine.start() }
+        } catch {
+            if wasRunning { try? engine.start() }
+            throw error
         }
-        if wasRunning { try engine.start() }
     }
 
     init() {
