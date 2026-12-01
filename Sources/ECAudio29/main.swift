@@ -636,9 +636,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "applySettings":
                 var preferences = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
                 for (key, value) in payload { preferences[key] = value }
-                UserDefaults.standard.set(preferences, forKey: "ECAudio29.Settings")
                 try audioEngine.applySettings(preferences)
                 if let enabled = preferences["monitor"] as? Bool { try audioEngine.setInputMonitoring(enabled) }
+                UserDefaults.standard.set(preferences, forKey: "ECAudio29.Settings")
             case "metronomeSetting":
                 var preferences = UserDefaults.standard.dictionary(forKey: "ECAudio29.Settings") ?? [:]
                 preferences["swMetro"] = payload["enabled"] as? Bool ?? false
