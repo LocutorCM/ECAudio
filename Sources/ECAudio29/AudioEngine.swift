@@ -56,7 +56,7 @@ final class ECAudioEngine {
     private var loopStartSeconds: Double = 0
     private var loopEndSeconds: Double = 0
     private var isPlaying = false
-    var onRecordingFinished: ((String, String, String, Double) -> Void)?
+    var onRecordingFinished: ((String, String, String, Double, Double) -> Void)?
     var onRecordingLevel: ((Float) -> Void)?
     var onOutputLevel: ((Float, Float) -> Void)?
 
@@ -695,7 +695,17 @@ final class ECAudioEngine {
         recordingFile = file
         recordingURL = url
         recordingTrackID = trackID
-        recordingStartSeconds = max(0,startSeconds)
+        let latencySetting=appliedSettings["recordLatency"] as? String ?? "Automático"
+        let latencySamples: Double
+        if latencySetting == "Automático" {
+            let sizes=[32.0,64.0,128.0,256.0,512.0,1024.0,2048.0,4096.0]
+            var index=max(0,min(7,appliedSettings["bufferIdx"] as? Int ?? 2))
+            if lowLatencyEnabled { index=min(index,1) }
+            latencySamples=sizes[index]
+        } else {
+            latencySamples=latencySetting.split(whereSeparator:{ !$0.isNumber && $0 != "-" && $0 != "+" }).compactMap{Double($0)}.first ?? 0
+        }
+        recordingStartSeconds=max(0,startSeconds-latencySamples/max(1,configuredSampleRate))
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
             guard let self, let output = self.recordingFile,
                   let sourceChannels = buffer.floatChannelData,
@@ -745,7 +755,7 @@ final class ECAudioEngine {
         if let url = recordingURL, let id = recordingTrackID {
             do { try importAudio(url: url, trackID: id, startSeconds: recordingStartSeconds) }
             catch { NSLog("Could not load recorded audio: %@", error.localizedDescription) }
-            onRecordingFinished?(url.path, url.lastPathComponent, id, duration)
+            onRecordingFinished?(url.path, url.lastPathComponent, id, duration, recordingStartSeconds)
         }
         recordingURL = nil
         recordingTrackID = nil
