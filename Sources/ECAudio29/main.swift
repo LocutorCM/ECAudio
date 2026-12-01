@@ -414,6 +414,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             case "auxReverb": audioEngine.setAuxReverb(payload["enabled"] as? Bool ?? false)
             case "masterEQ": audioEngine.setMasterEQEnabled(payload["enabled"] as? Bool ?? false)
             case "masterLimiter": audioEngine.setMasterLimiterEnabled(payload["enabled"] as? Bool ?? false)
+            case "resetMixer": audioEngine.resetMixer()
             case "trackMute":
                 let trackID = payload["trackID"] as? String ?? "1"
                 if trackID == "master" { audioEngine.setMasterMuted(payload["muted"] as? Bool ?? false) }
