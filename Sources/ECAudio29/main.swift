@@ -200,6 +200,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               if(projectTracks.some(config=>config.monitor)||setup.monitor)ecSend('inputMonitor',{enabled:true});
               window.togglePlay=function(){
                 if(ecPlaying){ecPlaying=false;cancelAnimationFrame(ecTimer);window.ecSetTransportPlaying?.(false,ecTempo);ecSend('stop');if(ecRecordActive){ecSend('stopRecording');ecRecordActive=false;ecRecording=false;document.getElementById('btnRec')?.classList.remove('on-rec');}document.getElementById('btnPlay')?.classList.remove('on-play');return;}
+                const selectedLoop=window.ecGetLoopRange?.();
+                if(selectedLoop&&(ecPosition<selectedLoop.start||ecPosition>=selectedLoop.end))ecPosition=selectedLoop.start;
                 ecPlaying=true;document.getElementById('btnPlay')?.classList.add('on-play');
                 window.ecSetTransportPlaying?.(true,ecTempo);
                 ecSend('play',{startSeconds:ecPosition*4*60/(80*ecTempo)});
