@@ -14,6 +14,7 @@ final class ECAudioEngine {
         let timePitch: AVAudioUnitTimePitch
         var plugins: [AVAudioUnit]
         var outputGroup: String
+        var inputChannel: Int
         var file: AVAudioFile?
         var sourceURL: URL?
         var volume: Float
@@ -170,7 +171,7 @@ final class ECAudioEngine {
         let file = try AVAudioFile(forReading: url)
         let track = makeTrackIfNeeded(trackID)
         track.player.stop()
-        tracks[trackID] = Track(player: track.player, mixer: track.mixer, sendNode: track.sendNode, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, outputGroup: track.outputGroup, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
+        tracks[trackID] = Track(player: track.player, mixer: track.mixer, sendNode: track.sendNode, equalizer: track.equalizer, compressor: track.compressor, timePitch: track.timePitch, plugins: track.plugins, outputGroup: track.outputGroup, inputChannel: track.inputChannel, file: file, sourceURL: url, volume: track.volume, pan: track.pan, isMuted: track.isMuted, eqEnabled: track.eqEnabled, compressorEnabled: track.compressorEnabled)
         try startEngineIfNeeded()
     }
 
@@ -490,6 +491,12 @@ final class ECAudioEngine {
 
     func ensureTrack(_ trackID: String) { _ = makeTrackIfNeeded(trackID) }
 
+    func setInputChannel(_ channel: Int, trackID: String) {
+        var track = makeTrackIfNeeded(trackID)
+        track.inputChannel = max(0, min(63, channel))
+        tracks[trackID] = track
+    }
+
     func setVolume(_ value: Float, trackID: String) {
         var track = makeTrackIfNeeded(trackID)
         track.volume = max(0, min(1.5, value))
@@ -645,6 +652,13 @@ final class ECAudioEngine {
         guard format.channelCount > 0, format.sampleRate > 0 else {
             throw NSError(domain: "ECAudio", code: 10, userInfo: [NSLocalizedDescriptionKey: "No hay una entrada de audio disponible."])
         }
+        let channelIndex = tracks[trackID]?.inputChannel ?? 0
+        guard channelIndex < Int(format.channelCount) else {
+            throw NSError(domain: "ECAudio", code: 14, userInfo: [NSLocalizedDescriptionKey: "La entrada seleccionada no existe en el dispositivo de audio activo."])
+        }
+        guard let monoFormat = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 1) else {
+            throw NSError(domain: "ECAudio", code: 15, userInfo: [NSLocalizedDescriptionKey: "No se pudo preparar el canal de entrada seleccionado."])
+        }
         let directory = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         let folder = directory.appendingPathComponent("EC Audio 29 Recordings", isDirectory: true)
@@ -670,26 +684,38 @@ final class ECAudioEngine {
         ]
         let file = try AVAudioFile(forWriting: url, settings: fileSettings)
         let targetFormat = file.processingFormat
-        let converter = AVAudioConverter(from: format, to: targetFormat)
+        let converter = AVAudioConverter(from: monoFormat, to: targetFormat)
         recordingFile = file
         recordingURL = url
         recordingTrackID = trackID
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
-            guard let self, let output = self.recordingFile else { return }
+            guard let self, let output = self.recordingFile,
+                  let sourceChannels = buffer.floatChannelData,
+                  let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: buffer.frameLength),
+                  let monoChannels = mono.floatChannelData else { return }
+            mono.frameLength = buffer.frameLength
+            let sourceChannel = min(channelIndex, Int(buffer.format.channelCount) - 1)
+            for frame in 0..<Int(buffer.frameLength) {
+                monoChannels[0][frame] = sourceChannels[sourceChannel][frame]
+            }
             do {
                 if let converter {
-                    let capacity = AVAudioFrameCount(Double(buffer.frameLength) * targetFormat.sampleRate / format.sampleRate) + 32
+                    let capacity = AVAudioFrameCount(Double(mono.frameLength) * targetFormat.sampleRate / monoFormat.sampleRate) + 32
                     if let converted = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) {
                         var conversionError: NSError?
                         var provided = false
                         converter.convert(to: converted, error: &conversionError) { _, status in
                             if provided { status.pointee = .noDataNow; return nil }
-                            provided = true; status.pointee = .haveData; return buffer
+                            provided = true
+                            status.pointee = .haveData
+                            return mono
                         }
                         if converted.frameLength > 0 { try output.write(from: converted) }
                         if let conversionError { throw conversionError }
                     }
-                } else { try output.write(from: buffer) }
+                } else {
+                    try output.write(from: mono)
+                }
             } catch { NSLog("EC Audio recording write error: %@", error.localizedDescription) }
             let samples = buffer.floatChannelData
             if let channel = samples?.pointee, buffer.frameLength > 0 {
@@ -752,7 +778,7 @@ final class ECAudioEngine {
             AVAudioConnectionPoint(node: sendNode, bus: 0)
         ], fromBus: 0, format: nil)
         engine.connect(sendNode, to: auxMixer, format: nil)
-        let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
+        let created = Track(player: player, mixer: mixer, sendNode: sendNode, equalizer: equalizer, compressor: compressor, timePitch: timePitch, plugins: [], outputGroup: "Stereo Out", inputChannel: 0, file: nil, sourceURL: nil, volume: 1, pan: 0, isMuted: false, eqEnabled: false, compressorEnabled: false)
         tracks[id] = created
         return created
     }
