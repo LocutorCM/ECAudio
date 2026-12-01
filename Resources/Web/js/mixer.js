@@ -211,6 +211,15 @@ function persistMixerState(){
  try{window.parent.postMessage({source:'ecMixer',type:'mixerStateChanged',state:mixerState},'*');}catch(_){}
 }
 function hydrateMixerState(){
+ const paintChannel=(channel,state,id)=>{
+  if(!channel)return;
+  const pan=Math.max(-1,Math.min(1,Number(state.pan??0)));
+  const ring=channel.querySelector('.logic-knob-ring'),label=channel.querySelector('.logic-knob-val');
+  if(ring)ring.style.transform='rotate('+(pan*100*1.35)+'deg)';
+  if(label)label.textContent=pan===0?'C':Math.round(Math.abs(pan*100))+(pan<0?'L':'R');
+  const track=channel.querySelector('.fader-track'),cap=channel.querySelector('.fader-cap');
+  if(track&&cap){const gain=Math.max(0,Math.min(1.5,Number(state.volume??(id==='master'?.85:1))));const height=track.getBoundingClientRect().height;cap.style.top=Math.max(0,Math.min(height-33,(1-gain/1.5)*(height-33)))+'px';}
+ };
  Object.keys(mixerState.tracks||{}).forEach(id=>{
   const state=mixerState.tracks[id]||{},channel=document.querySelector('.channel[data-id="'+id+'"]');
   muteState[id]=!!state.muted;
@@ -220,13 +229,24 @@ function hydrateMixerState(){
   channel.querySelector('#m-'+id)?.classList.toggle('m-on',!!state.muted||(!!mixerState.solo&&mixerState.solo!==id));
   channel.querySelector('#s-'+id)?.classList.toggle('s-on',mixerState.solo===id);
   channel.querySelector('.ms[onclick*="toggleInputMonitor"]')?.classList.toggle('i-on',!!state.monitor);
-  const group=state.group||'Stereo Out';channel.querySelectorAll('button[onclick*="cycleTrackGroup"]').forEach(b=>{b.dataset.group=group;b.textContent=b.classList.contains('dark')?group:group;});
+  const group=state.group||'Stereo Out';channel.querySelectorAll('button[onclick*="cycleTrackGroup"]').forEach(b=>{b.dataset.group=group;b.textContent=group;});
+  paintChannel(channel,state,id);
  });
  const aux=document.querySelector('.channel[data-id="aux"]'),masterChannel=document.querySelector('.channel[data-id="master"]');
  muteState.aux=!!mixerState.aux?.muted;
- if(aux){aux.querySelector('#m-aux')?.classList.toggle('m-on',!!mixerState.aux?.muted||(!!mixerState.solo&&mixerState.solo!=='aux'));aux.querySelector('#s-aux')?.classList.toggle('s-on',mixerState.solo==='aux');aux.querySelector('button[onclick*="toggleAuxReverb"]')?.classList.toggle('effect-on',!!mixerState.aux?.reverb);}
- if(masterChannel){masterChannel.querySelector('#m-master')?.classList.toggle('m-on',!!mixerState.master?.muted);masterChannel.querySelector('button[onclick*="toggleMasterEQ"]')?.classList.toggle('effect-on',!!mixerState.master?.eq);masterChannel.querySelector('button[onclick*="toggleMasterLimiter"]')?.classList.toggle('effect-on',!!mixerState.master?.limiter);}
- if(mixerState.solo)soloTrackID=mixerState.solo;
+ if(aux){
+  aux.querySelector('#m-aux')?.classList.toggle('m-on',!!mixerState.aux?.muted||(!!mixerState.solo&&mixerState.solo!=='aux'));
+  aux.querySelector('#s-aux')?.classList.toggle('s-on',mixerState.solo==='aux');
+  aux.querySelector('button[onclick*="toggleAuxReverb"]')?.classList.toggle('effect-on',!!mixerState.aux?.reverb);
+  paintChannel(aux,mixerState.aux||{},'aux');
+ }
+ if(masterChannel){
+  masterChannel.querySelector('#m-master')?.classList.toggle('m-on',!!mixerState.master?.muted);
+  masterChannel.querySelector('button[onclick*="toggleMasterEQ"]')?.classList.toggle('effect-on',!!mixerState.master?.eq);
+  masterChannel.querySelector('button[onclick*="toggleMasterLimiter"]')?.classList.toggle('effect-on',!!mixerState.master?.limiter);
+  paintChannel(masterChannel,mixerState.master||{},'master');
+ }
+ soloTrackID=mixerState.solo||null;
  sendAudio('applyMixerState',{state:mixerState});
 }
 function persistMixerTracks(){
@@ -273,11 +293,11 @@ function syncProjectFromMain(project,focusBus){
   const count=Math.max(1,Math.min(64,Number(project.trackCount||configs.length||setup.count||templateCounts[project.template]||1)));
   const icons=['🎵','🎤','🎸','🥁','🎹','🎻','🎺','🎷'];
   const colors=['#00e5ff','#ff2d95','#ff9f0a','#ffe600','#39ff88','#a100ff'];
-  tracks.length=0;
+  const nextTracks=[];
   for(let i=1;i<=count;i++){
     const cfg=configs.find(t=>String(t.id||'')===String(i))||configs[i-1]||setup;
     const typeName=cfg.typeName||setup.typeName||'Audio';
-    tracks.push({
+    nextTracks.push({
       id:String(i),
       name:cfg.name||(typeName+' '+i),
       icon:cfg.icon||setup.icon||icons[(i-1)%icons.length],
@@ -287,13 +307,19 @@ function syncProjectFromMain(project,focusBus){
       send:'Send 1'
     });
   }
+  const structureChanged=nextTracks.length!==tracks.length||nextTracks.some((t,i)=>!tracks[i]||tracks[i].id!==t.id||tracks[i].name!==t.name||tracks[i].icon!==t.icon||tracks[i].color!==t.color||tracks[i].input!==t.input);
+  if(structureChanged){
+    tracks.splice(0,tracks.length,...nextTracks);
+  }else{
+    nextTracks.forEach((t,i)=>Object.assign(tracks[i],t));
+  }
   mixerState=project.mixerState||{tracks:{},aux:{},master:{}};
   mixerState.tracks=mixerState.tracks||{};
   mixerState.aux=mixerState.aux||{};
   mixerState.master=mixerState.master||{};
   soloTrackID=mixerState.solo||null;
   try{localStorage.setItem('ecAudio29.project',JSON.stringify(project));}catch(_){}
-  renderMixer();
+  if(structureChanged)renderMixer();
   hydrateMixerState();
   const lcd=document.querySelector('.lcd-wrap .lcd');
   if(lcd){
