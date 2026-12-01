@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 self?.sendToWeb("window.ecAudioOutputLevel", values: ["left": String(left), "right": String(right)])
             }
         }
-        audioEngine.onRecordingFinished = { [weak self] path, name, trackID, duration, startSeconds in
+        audioEngine.onRecordingFinished = { [weak self] path, name, trackID, duration, startSeconds, regionID in
             guard let self else { return }
             var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
             var files = project["audioFiles"] as? [String: String] ?? [:]
@@ -46,13 +46,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             var offsets = project["audioOffsets"] as? [String: Double] ?? [:]
             offsets[trackID] = startSeconds
             project["audioOffsets"] = offsets
+            let region: [String: Any] = ["id": regionID, "name": name, "duration": duration, "startSeconds": startSeconds, "sourceStartSeconds": 0, "path": path]
+            var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
+            regions[trackID, default: []].append(region)
+            project["audioRegions"] = regions
             var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
-            metadata[trackID] = ["name": name, "duration": duration, "startSeconds": startSeconds, "path": path]
+            metadata[trackID] = region
             project["audioMeta"] = metadata
             project["modifiedAt"] = ISO8601DateFormatter().string(from: Date())
             UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
             DispatchQueue.main.async {
-                self.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds)])
+                self.sendToWeb("window.ecAudioRecordingFinished", values: ["path": path, "name": name, "trackID": trackID, "duration": String(duration), "startSeconds": String(startSeconds), "regionID": regionID, "sourceStartSeconds": "0"])
             }
         }
 
@@ -668,12 +672,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         } catch { NSLog("Could not restore audio settings: %@", error.localizedDescription) }
         let project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
         if let mixerState = project["mixerState"] as? [String: Any] { audioEngine.applyMixerState(mixerState) }
-        let files = project["audioFiles"] as? [String: String] ?? [:]
-        let offsets = project["audioOffsets"] as? [String: Double] ?? [:]
-        for (trackID, path) in files {
-            let url = URL(fileURLWithPath: path)
+        let regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
+        let legacyFiles = project["audioFiles"] as? [String: String] ?? [:]
+        let legacyOffsets = project["audioOffsets"] as? [String: Double] ?? [:]
+        for (trackID, clips) in regions {
+            for clip in clips {
+                guard let path = clip["path"] as? String, FileManager.default.fileExists(atPath: path) else { continue }
+                let url = URL(fileURLWithPath: path)
+                do {
+                    try audioEngine.importAudio(url: url, trackID: trackID,
+                        startSeconds: clip["startSeconds"] as? Double ?? 0,
+                        sourceStartSeconds: clip["sourceStartSeconds"] as? Double ?? 0,
+                        durationSeconds: clip["duration"] as? Double,
+                        regionID: clip["id"] as? String ?? UUID().uuidString)
+                } catch { NSLog("Could not restore audio region %@: %@", path, error.localizedDescription) }
+            }
+        }
+        for (trackID, path) in legacyFiles where regions[trackID] == nil || regions[trackID]?.isEmpty == true {
             guard FileManager.default.fileExists(atPath: path) else { continue }
-            do { try audioEngine.importAudio(url: url, trackID: trackID, startSeconds: offsets[trackID] ?? 0) }
+            do { try audioEngine.importAudio(url: URL(fileURLWithPath: path), trackID: trackID, startSeconds: legacyOffsets[trackID] ?? 0) }
             catch { NSLog("Could not restore audio %@: %@", path, error.localizedDescription) }
         }
     }
@@ -791,34 +808,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     showScreen("interface")
                 }
             case "importAudio": chooseAudioFile(trackID: payload["trackID"] as? String ?? "1", startSeconds: payload["startSeconds"] as? Double ?? 0)
-            case "importAudioFromPath":
+            case "importAudioFromPath", "addAudioRegion":
                 let trackID = payload["trackID"] as? String ?? "1"
                 let path = payload["path"] as? String ?? ""
-                let startSeconds = max(0,payload["startSeconds"] as? Double ?? 0)
+                let startSeconds = max(0, payload["startSeconds"] as? Double ?? 0)
+                let sourceStartSeconds = max(0, payload["sourceStartSeconds"] as? Double ?? 0)
+                let durationSeconds = payload["durationSeconds"] as? Double
                 let url = URL(fileURLWithPath: path)
                 guard FileManager.default.fileExists(atPath: path) else {
                     throw NSError(domain: "ECAudio", code: 16, userInfo: [NSLocalizedDescriptionKey: "El archivo de audio copiado ya no está disponible."])
                 }
-                try audioEngine.importAudio(url: url, trackID: trackID, startSeconds: startSeconds)
+                let regionID = try audioEngine.importAudio(url: url, trackID: trackID, startSeconds: startSeconds, sourceStartSeconds: sourceStartSeconds, durationSeconds: durationSeconds, regionID: payload["regionID"] as? String ?? UUID().uuidString)
                 let file = try AVAudioFile(forReading: url)
+                let duration = durationSeconds ?? Double(file.length) / file.processingFormat.sampleRate - sourceStartSeconds
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
                 var files = project["audioFiles"] as? [String: String] ?? [:]; files[trackID] = path; project["audioFiles"] = files
                 var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets[trackID] = startSeconds; project["audioOffsets"] = offsets
-                let duration = Double(file.length)/file.processingFormat.sampleRate
-                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
-                metadata[trackID] = ["name": url.lastPathComponent, "duration": duration, "startSeconds": startSeconds, "path": path]
-                project["audioMeta"] = metadata
+                let region: [String: Any] = ["id": regionID, "name": payload["name"] as? String ?? url.lastPathComponent, "duration": duration, "startSeconds": startSeconds, "sourceStartSeconds": sourceStartSeconds, "path": path]
+                var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
+                regions[trackID, default: []].append(region)
+                project["audioRegions"] = regions
+                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]; metadata[trackID] = region; project["audioMeta"] = metadata
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
-                sendToWeb("window.ecAudioFileImported", values: ["path":path,"name":url.lastPathComponent,"trackID":trackID,"duration":String(duration),"startSeconds":String(startSeconds)])
+                sendToWeb("window.ecAudioFileImported", values: ["path":path,"name":region["name"] as? String ?? url.lastPathComponent,"trackID":trackID,"duration":String(duration),"startSeconds":String(startSeconds),"sourceStartSeconds":String(sourceStartSeconds),"regionID":regionID])
+            case "removeAudioRegion":
+                let trackID = payload["trackID"] as? String ?? "1"
+                let regionID = payload["regionID"] as? String ?? ""
+                audioEngine.removeAudioRegion(trackID: trackID, regionID: regionID)
+                var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+                var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
+                regions[trackID]?.removeAll { ($0["id"] as? String) == regionID }
+                project["audioRegions"] = regions
+                if regions[trackID]?.isEmpty == true {
+                    var files = project["audioFiles"] as? [String: String] ?? [:]; files.removeValue(forKey: trackID); project["audioFiles"] = files
+                    var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets.removeValue(forKey: trackID); project["audioOffsets"] = offsets
+                    var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]; metadata.removeValue(forKey: trackID); project["audioMeta"] = metadata
+                } else if let last = regions[trackID]?.last {
+                    var files = project["audioFiles"] as? [String: String] ?? [:]; files[trackID] = last["path"] as? String; project["audioFiles"] = files
+                    var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets[trackID] = last["startSeconds"] as? Double ?? 0; project["audioOffsets"] = offsets
+                    var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]; metadata[trackID] = last; project["audioMeta"] = metadata
+                }
+                UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+            case "splitAudioRegion":
+                let trackID = payload["trackID"] as? String ?? "1"
+                let regionID = payload["regionID"] as? String ?? ""
+                let offset = max(0, payload["offsetSeconds"] as? Double ?? 0)
+                let newIDs = try audioEngine.splitAudioRegion(trackID: trackID, regionID: regionID, offsetSeconds: offset)
+                var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
+                var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]
+                if var clips = regions[trackID], let index = clips.firstIndex(where: { ($0["id"] as? String) == regionID }) {
+                    let original = clips[index]
+                    let start = original["startSeconds"] as? Double ?? 0
+                    let sourceStart = original["sourceStartSeconds"] as? Double ?? 0
+                    let duration = original["duration"] as? Double ?? 0
+                    var left = original; left["id"] = newIDs[0]; left["duration"] = offset
+                    var right = original; right["id"] = newIDs[1]; right["startSeconds"] = start + offset; right["sourceStartSeconds"] = sourceStart + offset; right["duration"] = max(0, duration - offset)
+                    clips.replaceSubrange(index...index, with: [left, right])
+                    regions[trackID] = clips; project["audioRegions"] = regions
+                    var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]; metadata[trackID] = left; project["audioMeta"] = metadata
+                }
+                UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
+                sendToWeb("window.ecAudioRegionSplit", values: ["trackID":trackID,"regionID":regionID,"leftID":newIDs[0],"rightID":newIDs[1],"offsetSeconds":String(offset)])
             case "removeTrackAudio":
                 let trackID = payload["trackID"] as? String ?? "1"
                 audioEngine.removeTrackAudio(trackID: trackID)
                 var project = UserDefaults.standard.dictionary(forKey: "ECAudio29.Project") ?? [:]
                 var files = project["audioFiles"] as? [String: String] ?? [:]; files.removeValue(forKey: trackID); project["audioFiles"] = files
                 var offsets = project["audioOffsets"] as? [String: Double] ?? [:]; offsets.removeValue(forKey: trackID); project["audioOffsets"] = offsets
-                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]
-                metadata.removeValue(forKey: trackID)
-                project["audioMeta"] = metadata
+                var metadata = project["audioMeta"] as? [String: [String: Any]] ?? [:]; metadata.removeValue(forKey: trackID); project["audioMeta"] = metadata
+                var regions = project["audioRegions"] as? [String: [[String: Any]]] ?? [:]; regions.removeValue(forKey: trackID); project["audioRegions"] = regions
                 UserDefaults.standard.set(project, forKey: "ECAudio29.Project")
             case "play": try audioEngine.play(fromSeconds: payload["startSeconds"] as? Double ?? 0)
             case "seek":
