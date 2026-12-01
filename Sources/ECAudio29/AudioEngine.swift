@@ -112,7 +112,8 @@ final class ECAudioEngine {
             inputMonitoringEnabled = false
         }
         let frameSizes: [UInt32] = [32,64,128,256,512,1024,2048,4096]
-        let index = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
+        let selectedIndex = max(0, min(frameSizes.count - 1, settings["bufferIdx"] as? Int ?? 2))
+        let index = (settings["swLowLat"] as? Bool ?? false) ? min(selectedIndex, 1) : selectedIndex
         let selectedOutput = (settings["outputDevice"] as? String).flatMap { deviceID(for: $0) }
         if let selectedOutput {
             var bufferAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyBufferFrameSize, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
