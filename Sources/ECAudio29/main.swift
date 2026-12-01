@@ -194,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               if(focusBus){delete project.focusBus;window.__ecAudioProject=project;ecSend('saveProject',{project});}
               let ecTempo=Math.max(40,Math.min(300,Number(project.tempo)||120));
               window.ecSetArmedTrack=id=>{ecArmedTrack=String(id||'1');};
+              window.ecGetTransportPosition=()=>ecPosition*4*60/(80*ecTempo);
               window.ecSelectedTrack=window.ecSelectedTrack||'1';
               const title=document.getElementById('projectTitle');if(title&&project.name)title.textContent=project.name+' — EC Audio 29';
               const tempoLabel=document.getElementById('tempoValue');if(tempoLabel)tempoLabel.textContent=String(ecTempo);
@@ -273,7 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     const punchRange=window.ecGetLoopRange?.();
                     if(ecRecording&&prefs.swPunch&&punchRange){
                       const inside=ecPosition>=punchRange.start&&ecPosition<punchRange.end;
-                      if(inside&&!ecRecordActive){ecRecordActive=true;ecRecordStartPosition=ecPosition;ecSend('startRecording',{trackID:ecArmedTrack});}
+                      if(inside&&!ecRecordActive){ecRecordActive=true;ecRecordStartPosition=ecPosition;ecSend('startRecording',{trackID:ecArmedTrack,startSeconds:ecPosition*4*60/(80*ecTempo)});}
                       else if(!inside&&ecRecordActive){ecRecordActive=false;ecSend('stopRecording');}
                     }
                     const bar=document.getElementById('lcdBar');if(bar)bar.textContent=String(Math.floor(ecPosition/80)+1).padStart(3,'0')+' 1 1';
