@@ -229,7 +229,7 @@ function hydrateMixerState(){
   set('button[onclick*="toggleTrackEQ"]',state.eq);set('button[onclick*="toggleTrackCompressor"]',state.compressor);set('button[onclick*="toggleSend"]',Number(state.send)>0);
   channel.querySelector('#m-'+id)?.classList.toggle('m-on',!!state.muted||(!!mixerState.solo&&mixerState.solo!==id));
   channel.querySelector('#s-'+id)?.classList.toggle('s-on',mixerState.solo===id);
-  channel.querySelector('.ms[onclick*="toggleInputMonitor"]')?.classList.toggle('i-on',!!state.monitor);
+  channel.querySelector('.ms[onclick*="toggleInputMonitor"]')?.classList.toggle('i-on',!!state.monitor&&window.parent?.__ecAudioSettings?.monitor!==false);
   const group=state.group||'Stereo Out';channel.querySelectorAll('button[onclick*="cycleTrackGroup"]').forEach(b=>{b.dataset.group=group;b.textContent=group;});
   paintChannel(channel,state,id);
  });
