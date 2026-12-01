@@ -236,6 +236,7 @@ window.ecAudioRecordingLevel=function(level){
    if(loop){loop=null;document.querySelectorAll('.ec-loop-range').forEach(x=>x.remove());send('clearLoop');}
    else{loop={start:0,end:320};drawLoop();}
   };
+  window.ecGetLoopRange=function(){return loop?{start:loop.start,end:loop.end}:null;};
   document.querySelectorAll('.ruler').forEach(r=>{
    if(r.dataset.ecLoopBound)return;r.dataset.ecLoopBound='1';
    let x=0,drag=false;
